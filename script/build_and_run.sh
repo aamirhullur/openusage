@@ -14,6 +14,17 @@ set -euo pipefail
 # Usage: script/build_and_run.sh [run|build|logs|verify]
 # Env:   CODESIGN_IDENTITY  override signing identity (exact name or hash)
 #        CONFIG             "release" (default) or "debug"
+#        APP_DISPLAY        staged bundle/display name (default: OpenUsage)
+#        APP_EXECUTABLE     staged executable name (default: OpenUsage)
+#        BUNDLE_ID          bundle identifier (default: com.robinebers.openusage.dev)
+#        APP_VERSION        short version string (default: 0.7.0)
+#        APP_BUILD          bundle build string (default: 0.7.0)
+#        LOCAL_API_PORT     loopback API port (default: 6736)
+#        LOG_DIRECTORY_NAME folder below ~/Library/Logs (default: OpenUsage)
+#        DISABLE_TELEMETRY  true disables PostHog before SDK setup
+#        TERMINATE_RUNNING  1 terminates the staged executable name before building (default: 1)
+#        SWIFT_EXECUTABLE   Swift compiler/driver path (default: swift from PATH)
+#        SWIFT_SCRATCH_PATH optional SwiftPM build directory
 #        ICLOUD_PROVISIONING_PROFILE  optional override for the development provisioning profile;
 #                         otherwise the newest matching installed profile is selected automatically
 
@@ -21,12 +32,18 @@ MODE="${1:-run}"
 CONFIG="${CONFIG:-release}"
 
 TARGET_NAME="OpenUsage"                 # SwiftPM target / binary name
-APP_DISPLAY="OpenUsage"                 # user-facing app name
+APP_DISPLAY="${APP_DISPLAY:-OpenUsage}" # user-facing app name
+APP_EXECUTABLE="${APP_EXECUTABLE:-$TARGET_NAME}"
 BUNDLE_ID="${BUNDLE_ID:-com.robinebers.openusage.dev}"
-ICLOUD_CONTAINER_ID="iCloud.com.robinebers.openusage.dev"
+ICLOUD_CONTAINER_ID="${ICLOUD_CONTAINER_ID:-iCloud.com.robinebers.openusage.dev}"
+LOCAL_API_PORT="${LOCAL_API_PORT:-6736}"
+LOG_DIRECTORY_NAME="${LOG_DIRECTORY_NAME:-OpenUsage}"
+DISABLE_TELEMETRY="${DISABLE_TELEMETRY:-false}"
+TERMINATE_RUNNING="${TERMINATE_RUNNING:-1}"
 MIN_SYSTEM_VERSION="15.0"
-APP_VERSION="0.7.0"
-APP_BUILD="0.7.0"
+APP_VERSION="${APP_VERSION:-0.7.0}"
+APP_BUILD="${APP_BUILD:-0.7.0}"
+SWIFT_EXECUTABLE="${SWIFT_EXECUTABLE:-swift}"
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DIST_DIR="$ROOT_DIR/dist"
@@ -35,18 +52,24 @@ APP_CONTENTS="$APP_BUNDLE/Contents"
 APP_MACOS="$APP_CONTENTS/MacOS"
 APP_HELPERS="$APP_CONTENTS/Helpers"
 APP_RESOURCES="$APP_CONTENTS/Resources"
-APP_BINARY="$APP_MACOS/$TARGET_NAME"
+APP_BINARY="$APP_MACOS/$APP_EXECUTABLE"
 CLI_BINARY="$APP_HELPERS/openusage"
 INFO_PLIST="$APP_CONTENTS/Info.plist"
 RESOURCE_BUNDLE_NAME="${TARGET_NAME}_${TARGET_NAME}.bundle"
 ENTITLEMENTS="$ROOT_DIR/script/OpenUsage.dev.entitlements.plist"
 SIGN_ENTITLEMENTS="$ROOT_DIR/script/OpenUsage.local.entitlements.plist"
 
-pkill -x "$TARGET_NAME" >/dev/null 2>&1 || true
+if [ "$TERMINATE_RUNNING" = "1" ]; then
+  pkill -x "$APP_EXECUTABLE" >/dev/null 2>&1 || true
+fi
 
 echo "==> swift build ($CONFIG)"
-swift build -c "$CONFIG"
-BUILD_DIR="$(swift build -c "$CONFIG" --show-bin-path)"
+SWIFT_BUILD_ARGS=(-c "$CONFIG" --disable-sandbox)
+if [ -n "${SWIFT_SCRATCH_PATH:-}" ]; then
+  SWIFT_BUILD_ARGS+=(--scratch-path "$SWIFT_SCRATCH_PATH")
+fi
+"$SWIFT_EXECUTABLE" build "${SWIFT_BUILD_ARGS[@]}"
+BUILD_DIR="$("$SWIFT_EXECUTABLE" build "${SWIFT_BUILD_ARGS[@]}" --show-bin-path)"
 BUILD_BINARY="$BUILD_DIR/$TARGET_NAME"
 BUILD_CLI_BINARY="$BUILD_DIR/openusage-cli"
 
@@ -123,7 +146,7 @@ cat >"$INFO_PLIST" <<PLIST
 <plist version="1.0">
 <dict>
   <key>CFBundleExecutable</key>
-  <string>$TARGET_NAME</string>
+  <string>$APP_EXECUTABLE</string>
   <key>CFBundleIdentifier</key>
   <string>$BUNDLE_ID</string>
   <key>CFBundleName</key>
@@ -146,9 +169,15 @@ cat >"$INFO_PLIST" <<PLIST
   <string>NSApplication</string>
   <key>NSHighResolutionCapable</key>
   <true/>
+  <key>OpenUsageLocalAPIPort</key>
+  <integer>$LOCAL_API_PORT</integer>
+  <key>OpenUsageLogDirectoryName</key>
+  <string>$LOG_DIRECTORY_NAME</string>
+  <key>OpenUsageDisableTelemetry</key>
+  <$DISABLE_TELEMETRY/>
   <key>NSUbiquitousContainers</key>
   <dict>
-    <key>iCloud.com.robinebers.openusage.dev</key>
+    <key>$ICLOUD_CONTAINER_ID</key>
     <dict>
       <key>NSUbiquitousContainerIsDocumentScopePublic</key>
       <false/>
@@ -194,7 +223,8 @@ fi
 # Embed + sign Sparkle.framework before sealing the app. The executable links Sparkle, so without the
 # embedded framework the build would fail to launch — even though the updater stays dormant here (no
 # SUFeedURL in the Info.plist above; see UpdaterController).
-"$ROOT_DIR/script/embed_sparkle.sh" "$APP_BUNDLE" "$APP_BINARY" "$CODESIGN_IDENTITY" "--options runtime"
+SPARKLE_ARTIFACTS_DIR="${SWIFT_SCRATCH_PATH:-$ROOT_DIR/.build}/artifacts" \
+  "$ROOT_DIR/script/embed_sparkle.sh" "$APP_BUNDLE" "$APP_BINARY" "$CODESIGN_IDENTITY" "--options runtime"
 
 if [ -n "$CODESIGN_IDENTITY" ]; then
   /usr/bin/codesign --force --options runtime --sign "$CODESIGN_IDENTITY" "$CLI_BINARY" >/dev/null
@@ -224,12 +254,12 @@ case "$MODE" in
     ;;
   logs)
     launch_app
-    /usr/bin/log stream --info --style compact --predicate "process == \"$TARGET_NAME\""
+    /usr/bin/log stream --info --style compact --predicate "process == \"$APP_EXECUTABLE\""
     ;;
   verify)
     launch_app
     sleep 1
-    pgrep -x "$TARGET_NAME" >/dev/null && echo "==> running"
+    pgrep -x "$APP_EXECUTABLE" >/dev/null && echo "==> running"
     ;;
   *)
     echo "usage: $0 [run|build|logs|verify]" >&2

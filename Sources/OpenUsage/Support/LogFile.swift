@@ -14,9 +14,9 @@ import os
 /// at error and disables itself for the session — never crashes, never silently spins.
 final class LogFile: @unchecked Sendable {
     /// The shared production sink. Other code logs through `AppLog`, which writes here. Resolves
-    /// `~/Library/Logs/OpenUsage/OpenUsage.log` via `FileManager`, never hardcoded from `$HOME`; the
-    /// `Logs/OpenUsage` subfolder is a literal (not bundle-id-keyed), so the dev and release builds
-    /// agree on the same file — acceptable since they are separate builds.
+    /// `~/Library/Logs/OpenUsage/OpenUsage.log` via `FileManager`, never hardcoded from `$HOME`.
+    /// Locally packaged forks can set `OpenUsageLogDirectoryName` in Info.plist to keep concurrent
+    /// app identities from appending to the same file.
     static let shared = LogFile(directory: defaultDirectory(), fileName: "OpenUsage.log")
 
     /// The advertised log path (logged at startup, copied/revealed from Settings). Derived from the
@@ -24,6 +24,7 @@ final class LogFile: @unchecked Sendable {
     static let url: URL = shared.fileURL
 
     static let defaultMaxBytes = 10_000_000
+    static let directoryInfoKey = "OpenUsageLogDirectoryName"
 
     /// Where this sink actually writes. Exposed (read-only) so `url` can derive the advertised path
     /// from the single source of truth rather than recomputing it.
@@ -59,7 +60,25 @@ final class LogFile: @unchecked Sendable {
         // ever returned empty in an unusual container. A non-ideal-but-valid directory keeps the app alive.
         let library = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask).first
             ?? FileManager.default.temporaryDirectory
-        return library.appendingPathComponent("Logs/OpenUsage", isDirectory: true)
+        let directoryName = resolvedDirectoryName(
+            infoValue: Bundle.main.object(forInfoDictionaryKey: directoryInfoKey)
+        )
+        return library.appendingPathComponent("Logs/\(directoryName)", isDirectory: true)
+    }
+
+    /// Info.plist is trusted packaging input, but reject path-shaped values so the override remains
+    /// a single folder below `~/Library/Logs`.
+    nonisolated static func resolvedDirectoryName(infoValue: Any?) -> String {
+        guard let value = infoValue as? String,
+              !value.isEmpty,
+              value != ".",
+              value != "..",
+              !value.contains("/"),
+              !value.contains(":")
+        else {
+            return "OpenUsage"
+        }
+        return value
     }
 
     /// Create the directory and file, seed the in-memory size from disk, and perform the launch-time

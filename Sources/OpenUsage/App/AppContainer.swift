@@ -46,7 +46,7 @@ final class AppContainer {
     /// The provider runtimes, kept so on-demand credential detection (the Customize "Reset All" reseed)
     /// can re-probe `hasLocalCredentials()` the same way first-run seeding does.
     private let providers: [ProviderRuntime]
-    /// Read-only usage API on 127.0.0.1:6736 for other local apps (silently off when the port is taken).
+    /// Read-only loopback usage API for other local apps (silently off when the configured port is taken).
     private let localAPI: LocalUsageServer
     // A `let` of a `Sendable` `Task` is implicitly nonisolated, so the nonisolated `deinit` can cancel it.
     private let refreshTask: Task<Void, Never>

@@ -25,6 +25,15 @@ final class LogFileTests: XCTestCase {
         )
     }
 
+    func testForkLogDirectoryOverrideAcceptsSingleFolderName() {
+        XCTAssertEqual(LogFile.resolvedDirectoryName(infoValue: "OpenUsageFork"), "OpenUsageFork")
+    }
+
+    func testForkLogDirectoryOverrideRejectsPathShapedValue() {
+        XCTAssertEqual(LogFile.resolvedDirectoryName(infoValue: "../BetaLogs"), "OpenUsage")
+        XCTAssertEqual(LogFile.resolvedDirectoryName(infoValue: "Nested/Logs"), "OpenUsage")
+    }
+
     func testAdvertisedURLMatchesSharedSinkPath() {
         // `LogFile.url` is what the app advertises (startup log, Settings copy/reveal); it must equal
         // where the shared sink actually writes so the two can never drift to different files.

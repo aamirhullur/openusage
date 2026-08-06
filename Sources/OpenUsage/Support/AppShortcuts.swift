@@ -1,4 +1,4 @@
-import KeyboardShortcuts
+@preconcurrency import KeyboardShortcuts
 
 extension KeyboardShortcuts.Name {
     /// Toggles the menu-bar popover from anywhere. No default combo — the user records one on the

@@ -19,14 +19,15 @@ SIGN_ID="${3:--}"
 EXTRA_FLAGS="${4:-}"
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+SPARKLE_ARTIFACTS_DIR="${SPARKLE_ARTIFACTS_DIR:-$ROOT_DIR/.build/artifacts}"
 
 # Prefer the universal macOS slice; fall back to whatever Sparkle.framework exists in the artifacts.
-SPARKLE_FW="$(/usr/bin/find "$ROOT_DIR/.build/artifacts" -type d -name "Sparkle.framework" -path "*macos*" 2>/dev/null | head -n1)"
+SPARKLE_FW="$(/usr/bin/find "$SPARKLE_ARTIFACTS_DIR" -type d -name "Sparkle.framework" -path "*macos*" 2>/dev/null | head -n1)"
 if [ -z "$SPARKLE_FW" ]; then
-  SPARKLE_FW="$(/usr/bin/find "$ROOT_DIR/.build/artifacts" -type d -name "Sparkle.framework" 2>/dev/null | head -n1)"
+  SPARKLE_FW="$(/usr/bin/find "$SPARKLE_ARTIFACTS_DIR" -type d -name "Sparkle.framework" 2>/dev/null | head -n1)"
 fi
 if [ -z "$SPARKLE_FW" ]; then
-  echo "Sparkle.framework not found under .build/artifacts — run 'swift build' first." >&2
+  echo "Sparkle.framework not found under $SPARKLE_ARTIFACTS_DIR — run 'swift build' first." >&2
   exit 1
 fi
 

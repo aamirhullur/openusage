@@ -1,30 +1,59 @@
 import Foundation
 import Network
 
-/// Loopback-only HTTP/1.1 listener for the read-only usage API on `127.0.0.1:6736`. Starts with
+/// Loopback-only HTTP/1.1 listener for the read-only usage API. Production uses
+/// `127.0.0.1:6736`; locally packaged forks can override the port with the
+/// `OpenUsageLocalAPIPort` Info.plist key so two app identities can run side by side. Starts with
 /// the app; when the port is already taken the feature is silently disabled for the session
 /// (matching the original app). At most 16 requests are served concurrently — beyond that a
 /// connection gets `503 {"error":"server_busy"}` immediately.
 @MainActor
 final class LocalUsageServer {
-    static let port: UInt16 = 6736
+    nonisolated static let defaultPort: UInt16 = 6736
+    static let portInfoKey = "OpenUsageLocalAPIPort"
     private static let maxConcurrentConnections = 16
     private static let headLimit = 8192
 
     private let state: @MainActor () -> LocalUsageAPI.State
+    private let port: UInt16
     private let queue = DispatchQueue(label: "openusage.local-api")
     private var listener: NWListener?
     private var activeConnections = 0
 
-    init(state: @escaping @MainActor () -> LocalUsageAPI.State) {
+    init(
+        port: UInt16 = LocalUsageServer.configuredPort,
+        state: @escaping @MainActor () -> LocalUsageAPI.State
+    ) {
+        self.port = port
         self.state = state
+    }
+
+    private static var configuredPort: UInt16 {
+        resolvedPort(infoValue: Bundle.main.object(forInfoDictionaryKey: portInfoKey))
+    }
+
+    /// Pure resolver kept separate from `Bundle.main` so packaging overrides are regression-testable.
+    nonisolated static func resolvedPort(infoValue: Any?) -> UInt16 {
+        let candidate: Int?
+        switch infoValue {
+        case let number as NSNumber:
+            candidate = number.intValue
+        case let string as String:
+            candidate = Int(string)
+        default:
+            candidate = nil
+        }
+        guard let candidate, (1...Int(UInt16.max)).contains(candidate) else {
+            return defaultPort
+        }
+        return UInt16(candidate)
     }
 
     func start() {
         let parameters = NWParameters.tcp
         parameters.requiredLocalEndpoint = NWEndpoint.hostPort(
             host: "127.0.0.1",
-            port: NWEndpoint.Port(rawValue: Self.port)!
+            port: NWEndpoint.Port(rawValue: port)!
         )
 
         let listener: NWListener

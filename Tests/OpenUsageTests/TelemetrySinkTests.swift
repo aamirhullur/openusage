@@ -1,15 +1,35 @@
 import XCTest
 @testable import OpenUsage
 
-/// Pins the crash-reporting opt-out contract: PostHog error autocapture must be gated on the SAME
-/// `enabled` flag as usage telemetry, so the privacy toggle is the single source of truth and an
-/// opted-out launch installs no crash handler. Tests the pure gating decision so it never touches the
-/// `PostHogSDK.shared` singleton (which would also trip the local Sparkle.framework dlopen issue).
+/// Pins the local fork's telemetry-free contract: no crash handler is installed even if the retained
+/// preference says telemetry is enabled.
 final class TelemetrySinkTests: XCTestCase {
-    func testErrorAutocaptureFollowsTheOptOut() {
-        XCTAssertTrue(
+    func testPackagedForkCanDisableTelemetryBeforeSDKSetup() {
+        XCTAssertEqual(
+            TelemetryConfig.resolvedToken(
+                environmentValue: "phc_override",
+                bakedValue: "phc_baked",
+                disabled: true
+            ),
+            TelemetryConfig.placeholderToken
+        )
+    }
+
+    func testEnvironmentOverrideStillWinsForNormalBuilds() {
+        XCTAssertEqual(
+            TelemetryConfig.resolvedToken(
+                environmentValue: "  phc_override  ",
+                bakedValue: "phc_baked",
+                disabled: false
+            ),
+            "phc_override"
+        )
+    }
+
+    func testErrorAutocaptureIsAlwaysDisabledInFork() {
+        XCTAssertFalse(
             PostHogTelemetrySink.errorAutocaptureEnabled(telemetryEnabled: true),
-            "crash autocapture must be on when telemetry is enabled"
+            "the local fork must never arm exception autocapture"
         )
         XCTAssertFalse(
             PostHogTelemetrySink.errorAutocaptureEnabled(telemetryEnabled: false),

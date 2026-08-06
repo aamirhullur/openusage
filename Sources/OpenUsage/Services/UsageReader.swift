@@ -77,7 +77,7 @@ public struct UsageReader {
             throw UsageReaderError.unknownProvider(requestedToken)
         }
 
-        let includesProvider: @MainActor (String) -> Bool = { id in
+        let includesProvider: @MainActor @Sendable (String) -> Bool = { id in
             matchedIDs?.contains(id) ?? enablement.isEnabled(id)
         }
         let cache = ProviderSnapshotCache(userDefaults: defaults, allowsPersistedFreshness: true)
@@ -95,7 +95,7 @@ public struct UsageReader {
             storageKey: "openusage.layout.v1"
         ).loadProviderOrder() ?? []
         let orderedIDs = registry.orderedProviderIDs(savedOrder: savedOrder)
-        let enabledOrderedIDs = orderedIDs.filter(includesProvider)
+        let enabledOrderedIDs = orderedIDs.filter { id in includesProvider(id) }
         let needsRefresh = force || enabledOrderedIDs.contains {
             cache.snapshot(providerID: $0) == nil || staleAccountStampIDs.contains($0)
         }

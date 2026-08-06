@@ -149,10 +149,14 @@ private struct DrunkOverlays: View {
 
     @ViewBuilder
     private func glassLens() -> some View {
+#if compiler(>=6.2)
         if #available(macOS 26, *) {
             Color.clear.glassEffect(.clear, in: Rectangle())
         } else {
             Rectangle().fill(.ultraThinMaterial)
         }
+#else
+        Rectangle().fill(.ultraThinMaterial)
+#endif
     }
 }

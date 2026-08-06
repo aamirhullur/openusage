@@ -62,7 +62,7 @@ enum SingleInstanceGuard {
 
     /// LaunchServices can briefly keep a just-terminated copy in its snapshot under load (#874).
     /// `isTerminated` catches what it already knows; `kill(pid, 0)` asks the kernel directly.
-    private static func isAlive(_ app: NSRunningApplication) -> Bool {
+    private nonisolated static func isAlive(_ app: NSRunningApplication) -> Bool {
         !app.isTerminated && kill(app.processIdentifier, 0) == 0
     }
 }
