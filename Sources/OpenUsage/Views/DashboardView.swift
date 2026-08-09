@@ -353,6 +353,7 @@ struct DashboardView: View {
                     layout: layout,
                     dataStore: dataStore,
                     machineUsage: container.machineUsage,
+                    agentSessions: container.agentSessions,
                     horizontalPadding: Self.footerHorizontalPadding
                 ) { screen, height in
                     heightCoordinator.setFooter(height, for: screen)

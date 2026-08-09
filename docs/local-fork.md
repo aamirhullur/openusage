@@ -6,7 +6,7 @@
 - bundle id: `local.openusage.fork`
 - executable: `OpenUsageFork`
 - local API: `127.0.0.1:6737`
-- local development version: `0.7.7-beta.1-fork.3-dev` (no upstream tag)
+- local development version: `0.7.7-beta.1-fork.4-dev` (no upstream tag)
 - logs: `~/Library/Logs/OpenUsageFork/OpenUsage.log`
 - Sparkle: disabled because the bundle has no `SUFeedURL`
 - PostHog telemetry: SDK and dependency removed; the retained sink is a no-op
@@ -32,3 +32,10 @@ This intentionally differs from upstream's account-only deduplication: two homes
 cards even if their cached Claude account and organization metadata currently match. Card titles
 are derived from the config-directory basename, so `.claude-work` renders as `Claude Work` without
 persisting an email or organization name in the title.
+
+## Session discovery
+
+Fork.4 adds a process-backed local session card and opt-in Tailscale/SSH discovery. The implementation
+is original OpenUsage code inspired by CodexBar's public design, not a CodexBar installation or runtime
+dependency. Remote configuration stays in the fork's isolated preferences and is not compiled into or
+committed with the app.

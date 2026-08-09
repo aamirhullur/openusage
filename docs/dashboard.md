@@ -47,6 +47,19 @@ expanded row. Collector labels derived from a local path are resolved in memory 
 verbatim; an unmatched value becomes a stable non-reversible `Private project` label. No local path
 is uploaded or persisted into the snapshot.
 
+## Live Sessions
+
+The local fork's **Live Sessions** card lists running Claude and Codex CLI processes by machine and
+privacy-safe project/worktree label. Discovery uses bounded macOS process metadata; it does not read
+process environments, prompts, transcript contents, or command arguments. Raw working directories
+exist only long enough to resolve the same canonical or non-reversible private project labels used by
+Machines & Agents. The card keeps at most 64 processes and persists none of them.
+
+An **Open** action is available only when OpenUsage can identify the already-running local terminal or
+editor that owns a session. It activates that app only after the click. Remote sessions are read-only.
+Tailscale host discovery and a fixed-command, BatchMode SSH probe are both off by default and accept
+only hostnames explicitly entered in Settings. Runner and admin aliases are rejected.
+
 ## Rows
 
 **Metrics with a limit** (session, weekly, credits with a cap) show a progress bar with:

@@ -16,6 +16,7 @@ struct DashboardContentView: View {
     @AppStorage(DensitySetting.key) private var density = DensitySetting.regular
     @AppStorage(TotalSpendSetting.key) private var showTotalSpend = true
     @AppStorage(MachineUsageSetting.showKey) private var showMachineUsage = true
+    @AppStorage(AgentSessionSetting.showKey) private var showAgentSessions = true
 
     var body: some View {
         PopoverScrollView {
@@ -56,6 +57,10 @@ struct DashboardContentView: View {
         }
         if showMachineUsage {
             MachineUsageCard(store: container.machineUsage)
+                .padding(.bottom, density.sectionSpacing)
+        }
+        if showAgentSessions {
+            AgentSessionsCard(store: container.agentSessions)
                 .padding(.bottom, density.sectionSpacing)
         }
         if layout.displayGroups.isEmpty {

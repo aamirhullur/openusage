@@ -71,6 +71,7 @@ struct SettingsScreen: View {
                 }
             }
             MachineUsageSettingsSection(store: container.machineUsage)
+            AgentSessionSettingsSection(store: container.agentSessions)
             ICloudSyncSettingsSection(sync: container.iCloudSync)
             section("Appearance") {
                 row("Icon Style") {

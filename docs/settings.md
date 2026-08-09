@@ -20,6 +20,18 @@ preferences; no endpoint is compiled into the app or repository. **Refresh Machi
 field and fetches the read-only snapshot. Turning the switch off hides the dashboard card and stops its
 refreshes without deleting the last good cache.
 
+## Live Sessions
+
+**Show Live Sessions** controls the ephemeral local process card. It is on by default; local discovery
+never reads command arguments, environment variables, or transcript contents and does not persist a
+session list.
+
+**Tailscale Discovery** is off by default. When enabled, OpenUsage runs the local Tailscale CLI's
+machine-readable status command and retains only online/offline state for the comma-separated approved
+hosts. User, tailnet, and IP fields are ignored. **Read-only SSH Probe** is separately off by default.
+It accepts one non-admin SSH config alias and uses BatchMode, strict known-host checking, short
+connection/time bounds, and a fixed process-list command. It cannot send prompts or agent commands.
+
 ## iCloud Sync
 
 **Sync Across Macs** is off by default. Turning it on shares normalized OpenUsage history through the
