@@ -24,6 +24,19 @@ When any enabled provider tracks daily spend (Claude, Codex, Cursor, Grok, or Op
 
 The ring center is always two short lines — a compact number on top and a quiet unit underneath (`$533` / `dollars`, `12.4` / `million`, or `$1.37` / `MTok`) — so Cost/MTok and big totals stay readable in the hole. Cost modes keep the `$` on the number. Hover the center for the exact one-line figure (and a note when any contributor's dollars are a local estimate — Cost and Cost/MTok only). Each provider keeps a fixed color drawn from its brand (Claude's terracotta, OpenAI's green, and so on), and even a tiny share keeps a visible sliver of the ring. Providers with nothing for the selected metric simply don't appear — they're never counted as zero. (An enabled provider counts even if you've hidden its own spend rows in Customize; other dollar rows, like OpenRouter's API spend, never mix in.) The header's share icon (or right-clicking the card) copies a branded PNG of the ring to your clipboard, just like sharing a provider card. The header also carries a small ⓘ naming the providers that feed the total. A period with nothing to show for the active metric shows a quiet empty state instead of hiding the card. Don't want the card at all? Turn it off with **Show Total Spend** at the top of [Settings](settings.md).
 
+## Machines & Agents
+
+The isolated local fork can show a **Machines & Agents** card between Total Spend and the provider
+cards. It reads a user-configured, read-only HTTPS snapshot and groups cost, tokens, source count, and
+oldest-source freshness under Mac, Hermes VM, Nia, and Gilfoyle. Sources whose `last_sync_at` is
+`null` or missing remain visible as pending sync, so one collector that has not completed its first
+sync does not hide valid rows from other sources. A malformed non-null timestamp still invalidates the
+snapshot. Switch between Today, 7 Days, and 30 Days; calendar boundaries use America/New_York.
+
+Machine history stays separate from provider cards. It never duplicates the account-wide Session or
+Weekly quota bars. A failed refresh keeps the last good snapshot visible and marks it as cached or
+outdated instead of replacing it with empty data.
+
 ## Rows
 
 **Metrics with a limit** (session, weekly, credits with a cap) show a progress bar with:

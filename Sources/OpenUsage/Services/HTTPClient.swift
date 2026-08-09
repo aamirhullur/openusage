@@ -6,6 +6,16 @@ struct HTTPRequest: Sendable {
     var headers: [String: String] = [:]
     var body: Data?
     var timeout: TimeInterval = 15
+    /// Optional privacy-safe target used in HTTP logs instead of the URL. Callers fetching a user-
+    /// configured private endpoint set this to a generic label so host and path never reach logs.
+    var logLabel: String?
+    /// Whether a redacted preview of an HTTP error body may be logged. Private user-configured
+    /// endpoints disable this because even a structurally redacted snapshot can contain source labels.
+    var logsErrorResponseBody = true
+
+    var logTarget: String {
+        logLabel ?? LogRedaction.redactURL(url.absoluteString)
+    }
 }
 
 struct HTTPResponse: Sendable {
@@ -74,8 +84,8 @@ struct URLSessionHTTPClient: HTTPClient {
             headers[String(describing: key).lowercased()] = String(describing: value)
         }
 
-        let line = "\(request.method) \(LogRedaction.redactURL(request.url.absoluteString)) -> \(http.statusCode)"
-        if http.statusCode >= 400 {
+        let line = "\(request.method) \(request.logTarget) -> \(http.statusCode)"
+        if http.statusCode >= 400, request.logsErrorResponseBody {
             AppLog.debug(.http, "\(line) body: \(LogRedaction.bodyPreview(String(decoding: data, as: UTF8.self)))")
         } else {
             AppLog.debug(.http, line)
@@ -111,4 +121,3 @@ private final class LoopbackTLSDelegate: NSObject, URLSessionDelegate, @unchecke
         completionHandler(.useCredential, URLCredential(trust: trust))
     }
 }
-

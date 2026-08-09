@@ -25,6 +25,7 @@ set -euo pipefail
 #        TERMINATE_RUNNING  1 terminates the staged executable name before building (default: 1)
 #        SWIFT_EXECUTABLE   Swift compiler/driver path (default: swift from PATH)
 #        SWIFT_SCRATCH_PATH optional SwiftPM build directory
+#        SWIFT_JOBS         optional maximum number of concurrent SwiftPM jobs
 #        ICLOUD_PROVISIONING_PROFILE  optional override for the development provisioning profile;
 #                         otherwise the newest matching installed profile is selected automatically
 
@@ -67,6 +68,9 @@ echo "==> swift build ($CONFIG)"
 SWIFT_BUILD_ARGS=(-c "$CONFIG" --disable-sandbox)
 if [ -n "${SWIFT_SCRATCH_PATH:-}" ]; then
   SWIFT_BUILD_ARGS+=(--scratch-path "$SWIFT_SCRATCH_PATH")
+fi
+if [ -n "${SWIFT_JOBS:-}" ]; then
+  SWIFT_BUILD_ARGS+=(--jobs "$SWIFT_JOBS")
 fi
 "$SWIFT_EXECUTABLE" build "${SWIFT_BUILD_ARGS[@]}"
 BUILD_DIR="$("$SWIFT_EXECUTABLE" build "${SWIFT_BUILD_ARGS[@]}" --show-bin-path)"

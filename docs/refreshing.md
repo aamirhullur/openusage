@@ -7,6 +7,9 @@
 - The Dashboard and Settings footer shows `Next update in Nm`. **Clicking it (or pressing ⌘R while that footer is present)** refreshes immediately, skipping the cache.
 - The one-shot `openusage` command reuses this same persisted cache for five minutes, refreshes missing or stale entries without starting the app, and exits. `openusage --force` runs the same forced provider refresh as ⌘R regardless of cache age.
 - While a provider is fetching, a small spinner appears next to its name (and one shows in the footer beside the countdown), so you can tell a refresh is in flight rather than wondering if the numbers are stale.
+- When Machines & Agents is configured and enabled, its snapshot refreshes on launch, on the same
+  five-minute cadence, and with the footer's manual refresh. It runs separately from provider quota
+  requests, so machine history never changes or duplicates account-wide quota bars.
 - With [iCloud Sync](icloud-sync.md) on, a refresh batch writes one machine-history file after the whole
   batch finishes. Manual provider refreshes write after that provider finishes, and adjacent changes are
   debounced into one write.
@@ -14,6 +17,10 @@
 ## Caching
 
 Snapshots are cached on disk and load instantly at launch, so you see your last-known values immediately instead of placeholders — even before the first fetch finishes.
+
+Machine usage has its own schema-stamped, bundle-local last-good cache. A relaunch paints that snapshot
+immediately but still attempts a live fetch; an invalid response or failed request leaves the cached
+machine totals visible with an outdated or cached notice.
 
 Claude and Codex cache entries also remember which account produced them. If you swap the account
 signed in at the provider's default home between launches, the previous account's cached values are

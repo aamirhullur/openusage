@@ -6,6 +6,7 @@ struct PopoverFooter: View {
     let screen: PopoverScreen
     let layout: LayoutStore
     let dataStore: WidgetDataStore
+    let machineUsage: MachineUsageStore
     let horizontalPadding: CGFloat
     let onHeightChange: (PopoverScreen, CGFloat) -> Void
 
@@ -88,17 +89,21 @@ struct PopoverFooter: View {
     }
 
     private var isUpdating: Bool {
-        !dataStore.refreshingProviderIDs.isEmpty
+        !dataStore.refreshingProviderIDs.isEmpty || machineUsage.isRefreshing
     }
 
     private func refreshNow() {
         guard !isUpdating else { return }
-        Task { await dataStore.refreshAll(force: true) }
+        Task {
+            async let providers: Void = dataStore.refreshAll(force: true)
+            async let machines: Void = machineUsage.refresh(force: true)
+            _ = await (providers, machines)
+        }
     }
 
     private func updateStatusText(now: Date) -> String {
         if isUpdating { return "Updating…" }
-        let base = dataStore.lastRefreshAt ?? now
+        let base = [dataStore.lastRefreshAt, machineUsage.lastRefreshAt].compactMap { $0 }.max() ?? now
         let remaining = max(0, base.addingTimeInterval(RefreshSetting.interval).timeIntervalSince(now))
         let totalSeconds = Int(remaining.rounded(.up))
         if totalSeconds >= 60 {

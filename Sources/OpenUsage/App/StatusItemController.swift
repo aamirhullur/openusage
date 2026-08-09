@@ -65,6 +65,7 @@ final class StatusItemController: NSObject {
                     .environment(container)
                     .environment(container.layout)
                     .environment(container.dataStore)
+                    .environment(container.machineUsage)
                     .environment(container.transparency)
                     .environment(updater)
                     .environment(\.codexResetClaim, container.codexResetClaim)

@@ -12,6 +12,14 @@ Settings lives inside the popover — there is no separate window. Open it from 
 
 **Upgrading from the legacy (pre-0.7) edition:** the old edition managed start-on-login with its own launcher file, which an in-place update left behind. That leftover could start the app a second time at every login and showed up in System Settings → Login Items under the signing company's name ("SUNSTORY LLC") instead of OpenUsage. The app now removes it automatically on launch — only when the file verifiably points at OpenUsage itself — so login starts exactly one copy, controlled by the Launch at Login toggle above.
 
+## Machines & Agents
+
+The isolated local fork adds a **Show Machine Usage** switch and a Snapshot URL field. The URL must
+use HTTPS and cannot contain credentials, a query, or a fragment. It is stored only in this app's local
+preferences; no endpoint is compiled into the app or repository. **Refresh Machines** validates the
+field and fetches the read-only snapshot. Turning the switch off hides the dashboard card and stops its
+refreshes without deleting the last good cache.
+
 ## iCloud Sync
 
 **Sync Across Macs** is off by default. Turning it on shares normalized OpenUsage history through the

@@ -15,6 +15,7 @@ struct DashboardContentView: View {
 
     @AppStorage(DensitySetting.key) private var density = DensitySetting.regular
     @AppStorage(TotalSpendSetting.key) private var showTotalSpend = true
+    @AppStorage(MachineUsageSetting.showKey) private var showMachineUsage = true
 
     var body: some View {
         PopoverScrollView {
@@ -51,6 +52,10 @@ struct DashboardContentView: View {
         // provider can track spend, even before fresh data arrives or when every metric row is hidden.
         if showTotalSpend, layout.hasSpendCapableProvider {
             TotalSpendCard()
+                .padding(.bottom, density.sectionSpacing)
+        }
+        if showMachineUsage {
+            MachineUsageCard(store: container.machineUsage)
                 .padding(.bottom, density.sectionSpacing)
         }
         if layout.displayGroups.isEmpty {

@@ -352,6 +352,7 @@ struct DashboardView: View {
                     screen: layout.screen,
                     layout: layout,
                     dataStore: dataStore,
+                    machineUsage: container.machineUsage,
                     horizontalPadding: Self.footerHorizontalPadding
                 ) { screen, height in
                     heightCoordinator.setFooter(height, for: screen)
