@@ -7,6 +7,8 @@ final class MachineUsageStore {
     private let client: any MachineUsageClient
     private let defaults: UserDefaults
     private let cache: MachineUsageCache
+    private var projectCatalog: MachineUsageProjectCatalog
+    private let usesInjectedProjectCatalog: Bool
     private let now: () -> Date
     private var sessionFetchAt: Date?
 
@@ -20,14 +22,20 @@ final class MachineUsageStore {
         client: any MachineUsageClient = LiveMachineUsageClient(),
         defaults: UserDefaults = .standard,
         cache: MachineUsageCache? = nil,
+        projectCatalog: MachineUsageProjectCatalog? = nil,
         now: @escaping () -> Date = Date.init
     ) {
         self.client = client
         self.defaults = defaults
         self.cache = cache ?? MachineUsageCache(defaults: defaults)
+        let cachedSnapshot = self.cache.load()?.snapshot
+        self.usesInjectedProjectCatalog = projectCatalog != nil
+        self.projectCatalog = projectCatalog ?? LocalGitWorktreeCatalog.discover(
+            projectLabels: cachedSnapshot?.rows.compactMap(\.project) ?? []
+        )
         self.now = now
-        if let cached = self.cache.load() {
-            snapshot = cached.snapshot
+        if let cachedSnapshot {
+            snapshot = cachedSnapshot
             isShowingPersistedCache = true
         }
     }
@@ -54,6 +62,21 @@ final class MachineUsageStore {
             }
         }
         return MachineUsageAggregator.summaries(snapshot: snapshot, period: period, now: now)
+    }
+
+    func breakdown(
+        for period: MachineUsagePeriod,
+        scope: MachineUsageScope = .all,
+        now: Date = Date()
+    ) -> MachineUsageBreakdown? {
+        guard let snapshot else { return nil }
+        return MachineUsageBreakdownAggregator.make(
+            snapshot: snapshot,
+            period: period,
+            scope: scope,
+            projectCatalog: projectCatalog,
+            now: now
+        )
     }
 
     func isStale(at date: Date = Date()) -> Bool {
@@ -90,6 +113,11 @@ final class MachineUsageStore {
         do {
             let fresh = try await client.fetchSnapshot(from: url)
             snapshot = fresh
+            if !usesInjectedProjectCatalog {
+                projectCatalog = LocalGitWorktreeCatalog.discover(
+                    projectLabels: fresh.rows.compactMap(\.project)
+                )
+            }
             lastRefreshAt = current
             sessionFetchAt = current
             errorMessage = nil

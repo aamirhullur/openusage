@@ -134,6 +134,191 @@ final class MachineUsageTests: XCTestCase {
         XCTAssertEqual(summaries[0].costUSD, 1)
     }
 
+    func testBreakdownRanksClaudeProjectsAndReportsUnsupportedSourcesHonestly() throws {
+        let snapshot = try MachineUsageCodec.decode(Data(Self.fixtureJSON.utf8))
+
+        let breakdown = MachineUsageBreakdownAggregator.make(
+            snapshot: snapshot,
+            period: .today,
+            now: Self.now
+        )
+
+        XCTAssertEqual(breakdown.rowCount, 1)
+        XCTAssertEqual(breakdown.attributedRowCount, 1)
+        XCTAssertEqual(breakdown.sourceCount, 10)
+        XCTAssertEqual(breakdown.unsupportedSourceCount, 6)
+        XCTAssertEqual(breakdown.projects.map(\.name), ["example-project"])
+        XCTAssertEqual(breakdown.projects.first?.costUSD, 1.25)
+        XCTAssertEqual(breakdown.projects.first?.totalTokens, 100)
+
+        let codex = try XCTUnwrap(breakdown.sources.first { $0.source.id == "source-03" })
+        XCTAssertEqual(codex.projectAttribution, .unavailable)
+        let claude = try XCTUnwrap(breakdown.sources.first { $0.source.id == "source-01" })
+        XCTAssertEqual(claude.projectAttribution, .available(attributedRows: 1, totalRows: 1))
+    }
+
+    func testSourceScopeDoesNotPresentMissingCodexProjectsAsZeroUsage() throws {
+        let snapshot = try MachineUsageCodec.decode(Data(Self.fixtureJSON.utf8))
+        let now = try XCTUnwrap(OpenUsageISO8601.date(from: "2026-03-08T17:00:00Z"))
+
+        let breakdown = MachineUsageBreakdownAggregator.make(
+            snapshot: snapshot,
+            period: .today,
+            scope: .source("source-03"),
+            now: now
+        )
+
+        XCTAssertEqual(breakdown.rowCount, 1)
+        XCTAssertEqual(breakdown.totalTokens, 300)
+        XCTAssertEqual(breakdown.costUSD, 3.75)
+        XCTAssertTrue(breakdown.projects.isEmpty)
+        XCTAssertEqual(breakdown.unsupportedSourceCount, 1)
+        XCTAssertEqual(breakdown.sources.first?.projectAttribution, .unavailable)
+        XCTAssertEqual(breakdown.machines.count, 1)
+        XCTAssertEqual(breakdown.machines.first?.machine, .mac)
+        XCTAssertEqual(breakdown.machines.first?.totalTokens, 300)
+        XCTAssertEqual(breakdown.machines.first?.sourceCount, 1)
+    }
+
+    func testUnsupportedSourceProjectLabelIsNotAttributed() {
+        let snapshot = MachineUsageSnapshot(
+            generatedAt: Self.now,
+            sources: [
+                MachineUsageSource(
+                    id: "codex-source",
+                    machine: "mac",
+                    account: "personal",
+                    agent: "codex",
+                    lastSyncAt: Self.now
+                ),
+            ],
+            rows: [
+                Self.row(sourceID: "codex-source", date: "2026-03-07", project: "unexpected", tokens: 10, cost: 1),
+            ]
+        )
+
+        let breakdown = MachineUsageBreakdownAggregator.make(
+            snapshot: snapshot,
+            period: .today,
+            now: Self.now
+        )
+
+        XCTAssertTrue(breakdown.projects.isEmpty)
+        XCTAssertEqual(breakdown.attributedRowCount, 0)
+        XCTAssertEqual(breakdown.unsupportedSourceCount, 1)
+    }
+
+    func testProjectCatalogCollapsesWorktreeLabelsIntoCanonicalProject() {
+        let snapshot = MachineUsageSnapshot(
+            generatedAt: Self.now,
+            sources: [
+                MachineUsageSource(
+                    id: "claude-source",
+                    machine: "mac",
+                    account: "work",
+                    agent: "claude",
+                    lastSyncAt: Self.now
+                ),
+            ],
+            rows: [
+                Self.row(sourceID: "claude-source", date: "2026-03-07", project: "main-copy", tokens: 10, cost: 1),
+                Self.row(sourceID: "claude-source", date: "2026-03-07", project: "feature-copy", tokens: 20, cost: 2),
+            ]
+        )
+        let catalog = MachineUsageProjectCatalog(resolutions: [
+            "main-copy": .init(canonicalProject: "canonical-project", worktree: "main-copy"),
+            "feature-copy": .init(canonicalProject: "canonical-project", worktree: "feature-copy"),
+        ])
+
+        let breakdown = MachineUsageBreakdownAggregator.make(
+            snapshot: snapshot,
+            period: .today,
+            projectCatalog: catalog,
+            now: Self.now
+        )
+
+        XCTAssertEqual(breakdown.projects.count, 1)
+        XCTAssertEqual(breakdown.projects[0].name, "canonical-project")
+        XCTAssertEqual(breakdown.projects[0].totalTokens, 30)
+        XCTAssertEqual(breakdown.projects[0].costUSD, 3)
+        XCTAssertEqual(breakdown.projects[0].rowCount, 2)
+        XCTAssertEqual(breakdown.projects[0].worktrees, ["feature-copy", "main-copy"])
+    }
+
+    func testLocalWorktreeCatalogRejectsAmbiguousLabels() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("OpenUsageTests.Worktrees.\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        for repository in ["repo-one", "repo-two"] {
+            let metadata = root
+                .appendingPathComponent(repository)
+                .appendingPathComponent(".git/worktrees/shared")
+            try FileManager.default.createDirectory(at: metadata, withIntermediateDirectories: true)
+            let worktree = root.appendingPathComponent("worktrees/\(repository)/shared")
+            try "\(worktree.appendingPathComponent(".git").path)\n"
+                .write(to: metadata.appendingPathComponent("gitdir"), atomically: true, encoding: .utf8)
+        }
+
+        let catalog = LocalGitWorktreeCatalog.discover(projectsRoot: root)
+
+        XCTAssertEqual(catalog.resolve("repo-one").canonicalProject, "repo-one")
+        XCTAssertNil(catalog.resolutions["shared"], "an ambiguous basename must never choose a repo")
+    }
+
+    func testEncodedHomePathResolvesWithoutDisplayingThePath() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("OpenUsageTests.EncodedProjects.\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let repository = root.appendingPathComponent("workspace/example-repository")
+        try FileManager.default.createDirectory(
+            at: repository.appendingPathComponent(".git"),
+            withIntermediateDirectories: true
+        )
+        let label = repository.path.replacingOccurrences(of: "/", with: "-")
+
+        let catalog = LocalGitWorktreeCatalog.discover(
+            projectsRoot: root.appendingPathComponent("Projects"),
+            projectLabels: [label],
+            homeDirectory: root
+        )
+
+        XCTAssertEqual(catalog.resolve(label).canonicalProject, "example-repository")
+        XCTAssertEqual(catalog.resolve("-projects-example-repository").canonicalProject, "example-repository")
+    }
+
+    func testUnmatchedPathDerivedProjectUsesStablePrivateLabel() {
+        let raw = "-home-person-private-client-repository"
+
+        let first = MachineUsageProjectCatalog.empty.resolve(raw)
+        let second = MachineUsageProjectCatalog.empty.resolve(raw)
+
+        XCTAssertEqual(first, second)
+        XCTAssertTrue(first.canonicalProject.hasPrefix("Private project "))
+        XCTAssertFalse(first.canonicalProject.contains("person"))
+        XCTAssertFalse(first.canonicalProject.contains("client"))
+        XCTAssertFalse(first.canonicalProject.contains("repository"))
+    }
+
+    func testProtectedHomeFolderIsNeverResolved() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("OpenUsageTests.ProtectedProjects.\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let repository = root.appendingPathComponent("Documents/private-repository")
+        try FileManager.default.createDirectory(
+            at: repository.appendingPathComponent(".git"),
+            withIntermediateDirectories: true
+        )
+        let label = repository.path.replacingOccurrences(of: "/", with: "-")
+
+        let catalog = LocalGitWorktreeCatalog.discover(
+            projectsRoot: root.appendingPathComponent("Projects"),
+            projectLabels: [label],
+            homeDirectory: root
+        )
+
+        XCTAssertTrue(catalog.resolve(label).canonicalProject.hasPrefix("Private project "))
+    }
+
     func testEndpointRequiresCredentialFreeHTTPSURL() throws {
         XCTAssertNil(try MachineUsageEndpoint.url(from: "  "))
         XCTAssertNotNil(try MachineUsageEndpoint.url(from: "https://example.invalid/data.json"))
@@ -223,12 +408,18 @@ final class MachineUsageTests: XCTestCase {
         return defaults
     }
 
-    private static func row(sourceID: String, date: String, tokens: Int64, cost: Double) -> MachineUsageRow {
+    private static func row(
+        sourceID: String,
+        date: String,
+        project: String? = nil,
+        tokens: Int64,
+        cost: Double
+    ) -> MachineUsageRow {
         MachineUsageRow(
             sourceID: sourceID,
             date: date,
             model: "model",
-            project: nil,
+            project: project,
             inputTokens: tokens,
             outputTokens: 0,
             cacheCreationTokens: 0,

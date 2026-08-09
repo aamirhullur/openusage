@@ -37,6 +37,16 @@ Machine history stays separate from provider cards. It never duplicates the acco
 Weekly quota bars. A failed refresh keeps the last good snapshot visible and marks it as cached or
 outdated instead of replacing it with empty data.
 
+The card's second control switches between **Machine**, **Source**, and **Project** breakdowns, while
+**Cost / Tokens** chooses the ranking metric. A compact KPI strip shows spend, tokens, attributed
+projects, and row coverage. Selecting a machine or source scopes the Project view. Claude rows carry
+the project labels collected by Usage Hub; Codex and Hermes sources say project attribution is
+unavailable rather than presenting a misleading zero. Project labels that match bounded local Git
+worktree metadata collapse under their canonical repository and expose their worktree names in the
+expanded row. Collector labels derived from a local path are resolved in memory and never rendered
+verbatim; an unmatched value becomes a stable non-reversible `Private project` label. No local path
+is uploaded or persisted into the snapshot.
+
 ## Rows
 
 **Metrics with a limit** (session, weekly, credits with a cap) show a progress bar with:

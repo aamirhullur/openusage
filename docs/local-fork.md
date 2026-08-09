@@ -6,7 +6,7 @@
 - bundle id: `local.openusage.fork`
 - executable: `OpenUsageFork`
 - local API: `127.0.0.1:6737`
-- local development version: `0.7.7-beta.1-fork.2-dev` (no upstream tag)
+- local development version: `0.7.7-beta.1-fork.3-dev` (no upstream tag)
 - logs: `~/Library/Logs/OpenUsageFork/OpenUsage.log`
 - Sparkle: disabled because the bundle has no `SUFeedURL`
 - PostHog telemetry: SDK and dependency removed; the retained sink is a no-op
