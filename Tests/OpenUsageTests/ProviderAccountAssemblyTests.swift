@@ -104,10 +104,10 @@ final class ProviderAccountAssemblyTests: XCTestCase {
         let card = try XCTUnwrap(assembly.claudeCards.first)
         XCTAssertEqual(assembly.claudeCards.count, 1)
         XCTAssertTrue(card.id.hasPrefix("claude@"), "a config-dir account never claims the bare id")
-        XCTAssertEqual(card.displayName, "Claude — Sunstory")
+        XCTAssertEqual(card.displayName, "Claude Work")
         XCTAssertEqual(card.configDirPath, "/Users/dev/.claude-work")
         XCTAssertEqual(assembly.identityKeysByCard["claude"], "acct-1")
-        XCTAssertEqual(assembly.identityKeysByCard[card.id], "acct-2")
+        XCTAssertTrue(assembly.identityKeysByCard[card.id]?.hasPrefix("acct-2|profile-") == true)
         // The registry recorded both: the default holder under the bare id, the extra account with
         // its config-dir source.
         let record = try XCTUnwrap(store.records.first { $0.id == card.id })
@@ -116,7 +116,7 @@ final class ProviderAccountAssemblyTests: XCTestCase {
         XCTAssertTrue(assembly.defaultClaudeExtraLogRoots.isEmpty)
     }
 
-    func testASameAccountConfigDirFoldsOntoTheDefaultCardAsALogRoot() throws {
+    func testASameAccountConfigDirRemainsASeparateSourceProfile() throws {
         let defaults = makeScratchDefaults()
         let store = ProviderAccountsStore(defaults: defaults)
         let observer = DefaultAccountObserver(
@@ -139,11 +139,17 @@ final class ProviderAccountAssemblyTests: XCTestCase {
             observer: observer, accountsStore: store, claudeDiscovery: discovery
         )
 
-        XCTAssertTrue(assembly.claudeCards.isEmpty, "one account never renders as two cards")
-        XCTAssertEqual(assembly.defaultClaudeExtraLogRoots.map(\.path), ["/Users/dev/.claude-side"])
+        let card = try XCTUnwrap(assembly.claudeCards.first)
+        XCTAssertEqual(assembly.claudeCards.count, 1)
+        XCTAssertEqual(card.displayName, "Claude Side")
+        XCTAssertEqual(card.configDirPath, "/Users/dev/.claude-side")
+        XCTAssertTrue(card.id.hasPrefix("claude@"))
+        XCTAssertFalse(card.id.contains("/Users/dev"), "profile ids must not persist the user's path")
+        XCTAssertTrue(assembly.defaultClaudeExtraLogRoots.isEmpty)
         let record = try XCTUnwrap(store.defaultBadgeHolder(family: "claude"))
         XCTAssertEqual(record.id, "claude")
-        XCTAssertEqual(Set(record.sources.map(\.kind)), [.defaultHome, .configDir])
+        XCTAssertEqual(record.sources.map(\.kind), [.defaultHome])
+        XCTAssertTrue(assembly.identityKeysByCard[card.id]?.contains("|profile-") == true)
     }
 
     func testAnUnresolvedDefaultLoginSkipsCandidatesThisLaunch() {
@@ -227,7 +233,7 @@ final class ProviderAccountAssemblyTests: XCTestCase {
             observer: observer, accountsStore: store, claudeDiscovery: discovery
         )
         let cardID = try XCTUnwrap(first.claudeCards.first?.id)
-        XCTAssertEqual(first.claudeCards.first?.displayName, cardID, "no label → the short-hash id fallback")
+        XCTAssertEqual(first.claudeCards.first?.displayName, "Claude Work")
         store.rename(cardID: cardID, to: "Work Max")
 
         let reloadedStore = ProviderAccountsStore(defaults: defaults)
@@ -238,7 +244,7 @@ final class ProviderAccountAssemblyTests: XCTestCase {
         )
         // The baked card name stays the DERIVED default — a rename lives only in the registry and
         // is resolved at render time, so a baked name can never be a stale copy of it.
-        XCTAssertEqual(second.claudeCards.first?.displayName, cardID)
+        XCTAssertEqual(second.claudeCards.first?.displayName, "Claude Work")
         XCTAssertEqual(reloadedStore.resolvedDisplayName(cardID: cardID), "Work Max")
     }
 

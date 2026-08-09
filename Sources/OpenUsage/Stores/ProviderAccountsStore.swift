@@ -85,6 +85,12 @@ struct ProviderAccountRecord: Codable, Equatable, Sendable {
     /// `Provider`, and baking a rename there is how stale-name bugs are born.
     var derivedDisplayName: String {
         guard ProviderAccountID.isAccountCard(id) else { return family.capitalized }
+        if family == "claude",
+           let anchor = sources.first(where: { $0.kind == .configDir })?.anchor,
+           let profileName = Self.claudeProfileDisplayName(anchor: anchor)
+        {
+            return profileName
+        }
         guard let label = label?.nilIfEmpty else { return id }
         // Labels are our own "email (Org Name)" format — prefer the org for a short card title.
         if label.hasSuffix(")"), let open = label.lastIndex(of: "(") {
@@ -93,6 +99,21 @@ struct ProviderAccountRecord: Codable, Equatable, Sendable {
             if !org.isEmpty { return "\(family.capitalized) — \(org)" }
         }
         return "\(family.capitalized) — \(label)"
+    }
+
+    /// A custom Claude home is a user-visible profile boundary even when Claude's cached account
+    /// metadata happens to match another home. Derive a local, PII-free title from the directory
+    /// basename (`.claude-work` -> `Claude Work`) rather than exposing an email or organization.
+    private static func claudeProfileDisplayName(anchor: String) -> String? {
+        var component = URL(fileURLWithPath: anchor).lastPathComponent
+        while component.hasPrefix(".") { component.removeFirst() }
+        let words = component
+            .split(whereSeparator: { $0 == "-" || $0 == "_" || $0 == " " })
+            .map(String.init)
+        guard !words.isEmpty else { return nil }
+        let suffix = words.first?.lowercased() == "claude" ? Array(words.dropFirst()) : words
+        guard !suffix.isEmpty else { return "Claude" }
+        return "Claude " + suffix.map { $0.prefix(1).uppercased() + $0.dropFirst() }.joined(separator: " ")
     }
 
     /// THE name resolver — the single place a rename becomes a card title. Everything that shows a

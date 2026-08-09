@@ -131,7 +131,7 @@ struct ProviderAccountAssembly {
         // A machine with no default login at all keeps accepting: there is nothing to duplicate,
         // and a custom-dir-only login should still get its card.
         var foundClaudeAccounts: [(identityKey: String, label: String?, dirs: [ClaudeConfigDirDiscovery.Finding])] = []
-        var defaultClaudeExtraLogRoots: [URL] = []
+        let defaultClaudeExtraLogRoots: [URL] = []
         let claudeOutcome = outcomes.first { $0.family == "claude" }?.outcome
         if let claudeDiscovery, let claudeOutcome {
             if case .unresolved = claudeOutcome {
@@ -142,39 +142,30 @@ struct ProviderAccountAssembly {
                 for note in scan.notes {
                     AppLog.info(.config, "discovery: \(note)")
                 }
-                var order: [String] = []
-                var grouped: [String: [ClaudeConfigDirDiscovery.Finding]] = [:]
                 for finding in scan.findings {
-                    if grouped[finding.identityKey] == nil { order.append(finding.identityKey) }
-                    grouped[finding.identityKey, default: []].append(finding)
-                }
-                for identityKey in order {
-                    let findings = grouped[identityKey] ?? []
-                    let sources = findings.map {
-                        ProviderAccountSource(
-                            kind: .configDir,
-                            anchor: $0.anchorPath,
-                            holdsDefaultSource: false,
-                            keychainLiteral: $0.keychainLiteral
-                        )
-                    }
-                    if identityKey == defaultKey {
-                        // Same account as the default card: its dirs are extra spend-log roots on
-                        // that card, never a second card — duplicate cards are structurally
-                        // impossible because identity routes the source to the existing record.
-                        defaultClaudeExtraLogRoots += findings.map { URL(fileURLWithPath: $0.anchorPath) }
-                        if let index = observations.firstIndex(where: { $0.family == "claude" && $0.identityKey == identityKey }) {
-                            observations[index].sources += sources
-                        }
-                        AppLog.info(.config, "discovery: \(findings.count) config dir(s) fold onto the default claude card (same account)")
-                    } else {
-                        observations.append(ProviderAccountsStore.AccountObservation(
-                            family: "claude",
-                            identityKey: identityKey,
-                            label: findings.first?.label,
-                            sources: sources
-                        ))
-                        foundClaudeAccounts.append((identityKey, findings.first?.label, findings))
+                    // A custom config dir is a distinct credential/source profile in this fork,
+                    // regardless of whether Claude's cached account + org metadata matches another
+                    // home. Scope the registry identity with a non-reversible path hash so the card
+                    // is stable without persisting the user's home path in the identity key.
+                    let profileIdentity = claudeProfileIdentityKey(
+                        accountIdentity: finding.identityKey,
+                        anchorPath: finding.anchorPath
+                    )
+                    let source = ProviderAccountSource(
+                        kind: .configDir,
+                        anchor: finding.anchorPath,
+                        holdsDefaultSource: false,
+                        keychainLiteral: finding.keychainLiteral
+                    )
+                    observations.append(ProviderAccountsStore.AccountObservation(
+                        family: "claude",
+                        identityKey: profileIdentity,
+                        label: finding.label,
+                        sources: [source]
+                    ))
+                    foundClaudeAccounts.append((profileIdentity, finding.label, [finding]))
+                    if finding.identityKey == defaultKey {
+                        AppLog.info(.config, "discovery: same-account config dir kept as a source-scoped claude profile")
                     }
                 }
             }
@@ -215,5 +206,15 @@ struct ProviderAccountAssembly {
             claudeCards: claudeCards,
             defaultClaudeExtraLogRoots: defaultClaudeExtraLogRoots
         )
+    }
+
+    /// Keep raw paths out of the account identity stored in defaults and synced history. The
+    /// account portion preserves attribution; the digest supplies a stable local profile boundary.
+    private static func claudeProfileIdentityKey(accountIdentity: String, anchorPath: String) -> String {
+        let canonicalPath = URL(fileURLWithPath: anchorPath)
+            .resolvingSymlinksInPath()
+            .standardizedFileURL.path
+            .lowercased()
+        return "\(accountIdentity)|profile-\(ProviderAccountID.hash8(canonicalPath))"
     }
 }
