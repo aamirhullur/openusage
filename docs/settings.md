@@ -32,6 +32,10 @@ hosts. User, tailnet, and IP fields are ignored. **Read-only SSH Probe** is sepa
 It accepts one non-admin SSH config alias and uses BatchMode, strict known-host checking, short
 connection/time bounds, and a fixed process-list command. It cannot send prompts or agent commands.
 
+Nia and Gilfoyle status does not need another URL field. OpenUsage derives `agent-status.json` beside the
+credential-free Machines snapshot URL. If that optional file has not been published, both agent rows stay
+visible as unavailable and the settings screen explains that the bridge is absent.
+
 ## iCloud Sync
 
 **Sync Across Macs** is off by default. Turning it on shares normalized OpenUsage history through the

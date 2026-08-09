@@ -2,6 +2,7 @@ import SwiftUI
 
 struct AgentSessionSettingsSection: View {
     let store: AgentSessionStore
+    let remoteStatus: RemoteAgentStatusStore
 
     @AppStorage(AgentSessionSetting.showKey) private var showSessions = true
     @AppStorage(AgentSessionSetting.tailscaleEnabledKey) private var tailscaleEnabled = false
@@ -42,20 +43,31 @@ struct AgentSessionSettingsSection: View {
                 }
                 Divider()
                 Button {
-                    Task { await store.refresh(force: true) }
+                    Task {
+                        async let sessions: Void = store.refresh(force: true)
+                        async let agents: Void = remoteStatus.refresh(force: true)
+                        _ = await (sessions, agents)
+                    }
                 } label: {
                     HStack(spacing: 7) {
-                        if store.isRefreshing { ProgressView().controlSize(.mini) }
-                        Text(store.isRefreshing ? "Refreshing…" : "Refresh Sessions")
+                        if store.isRefreshing || remoteStatus.isRefreshing {
+                            ProgressView().controlSize(.mini)
+                        }
+                        Text(store.isRefreshing || remoteStatus.isRefreshing ? "Refreshing…" : "Refresh Sessions")
                             .frame(maxWidth: .infinity)
                     }
                 }
                 .glassButtonStyle()
-                .disabled(!showSessions || store.isRefreshing || !settingsAreValid)
+                .disabled(!showSessions || store.isRefreshing || remoteStatus.isRefreshing || !settingsAreValid)
                 .padding(.horizontal, 12)
                 .padding(.vertical, density.controlRowPadding)
             }
             .cardSurface()
+
+            Text(remoteStatusMessage)
+                .font(.caption2)
+                .foregroundStyle(remoteStatus.errorMessage == nil ? AnyShapeStyle(.secondary) : Theme.notice)
+                .padding(.horizontal, 8)
         }
         .onChange(of: showSessions) { _, enabled in if enabled { refresh() } }
         .onChange(of: tailscaleEnabled) { _, _ in refresh() }
@@ -104,8 +116,22 @@ struct AgentSessionSettingsSection: View {
         return "BatchMode only, strict host keys, five-second bound, and a fixed read-only process command."
     }
 
+    private var remoteStatusMessage: String {
+        if !remoteStatus.isConfigured {
+            return "Nia and Gilfoyle use agent-status.json beside the Machines snapshot when published."
+        }
+        if let error = remoteStatus.errorMessage { return error }
+        return remoteStatus.snapshot == nil
+            ? "Nia and Gilfoyle status has not refreshed yet."
+            : "Nia and Gilfoyle status is connected through the aggregate-only snapshot."
+    }
+
     private func refresh() {
         guard showSessions, settingsAreValid else { return }
-        Task { await store.refresh(force: true) }
+        Task {
+            async let sessions: Void = store.refresh(force: true)
+            async let agents: Void = remoteStatus.refresh(force: true)
+            _ = await (sessions, agents)
+        }
     }
 }

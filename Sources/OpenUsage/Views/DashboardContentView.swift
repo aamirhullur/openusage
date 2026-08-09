@@ -60,7 +60,7 @@ struct DashboardContentView: View {
                 .padding(.bottom, density.sectionSpacing)
         }
         if showAgentSessions {
-            AgentSessionsCard(store: container.agentSessions)
+            AgentSessionsCard(store: container.agentSessions, remoteStatus: container.remoteAgentStatus)
                 .padding(.bottom, density.sectionSpacing)
         }
         if layout.displayGroups.isEmpty {

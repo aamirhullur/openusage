@@ -2,6 +2,7 @@ import SwiftUI
 
 struct AgentSessionsCard: View {
     let store: AgentSessionStore
+    let remoteStatus: RemoteAgentStatusStore
 
     @AppStorage(DensitySetting.key) private var density = DensitySetting.regular
     @State private var showsAll = false
@@ -24,8 +25,9 @@ struct AgentSessionsCard: View {
             Spacer(minLength: 8)
             if store.isRefreshing {
                 ProgressView().controlSize(.mini)
-            } else if let count = store.snapshot?.sessions.count {
-                Text("\(count) running")
+            } else if let localCount = store.snapshot?.sessions.count {
+                let remoteCount = remoteStatus.agents.filter { $0.activity == .running }.count
+                Text("\(localCount + remoteCount) active")
                     .font(.caption2.weight(.medium))
                     .foregroundStyle(.secondary)
             }
@@ -97,6 +99,79 @@ struct AgentSessionsCard: View {
                 Divider()
                 notice(focusNotice)
             }
+
+            Divider()
+            remoteAgentSection
+        }
+    }
+
+    private var remoteAgentSection: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 7) {
+                Image(systemName: "cpu")
+                    .foregroundStyle(.secondary)
+                Text("Remote Agents")
+                    .font(.caption.weight(.semibold))
+                Spacer(minLength: 8)
+                if remoteStatus.isRefreshing {
+                    ProgressView().controlSize(.mini)
+                } else if remoteStatus.snapshot != nil {
+                    Text("Aggregate only")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+
+            ForEach(remoteStatus.agents) { agent in
+                Divider().padding(.leading, 44)
+                remoteAgentRow(agent)
+            }
+
+            if let error = remoteStatus.errorMessage {
+                Divider()
+                notice(error)
+            } else if !remoteStatus.isConfigured {
+                Divider()
+                notice("Status bridge not published. Usage history is unaffected.")
+            }
+        }
+    }
+
+    private func remoteAgentRow(_ status: RemoteAgentStatus) -> some View {
+        HStack(spacing: 9) {
+            Image(systemName: "cpu")
+                .frame(width: 18)
+                .foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(status.agent.title)
+                    .font(.caption.weight(.semibold))
+                Text(remoteAgentSubtitle(status))
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 8)
+            Text(status.activity.rawValue.capitalized)
+                .font(.caption2.weight(.medium))
+                .foregroundStyle(remoteAgentColor(status))
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+    }
+
+    private func remoteAgentSubtitle(_ status: RemoteAgentStatus) -> String {
+        let health = status.health.rawValue.capitalized
+        guard let project = status.projectName else { return health }
+        return "\(health) · \(project)"
+    }
+
+    private func remoteAgentColor(_ status: RemoteAgentStatus) -> AnyShapeStyle {
+        switch status.activity {
+        case .running: Theme.positive
+        case .idle: AnyShapeStyle(.secondary)
+        case .unavailable: Theme.notice
         }
     }
 

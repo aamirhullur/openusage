@@ -15,6 +15,9 @@ final class AppContainer {
     /// Ephemeral, process-backed Claude/Codex sessions. No transcript text, raw paths, or remote
     /// addresses are persisted; remote discovery is opt-in.
     let agentSessions: AgentSessionStore
+    /// Sanitized Nia/Gilfoyle activity from the optional tailnet-only Usage Hub sibling snapshot.
+    /// This never reaches bot homes or privileged system state directly.
+    let remoteAgentStatus: RemoteAgentStatusStore
     /// Opt-in private iCloud document sync for additive machine-local daily history.
     let iCloudSync: ICloudUsageSyncStore
     /// Single source of truth for which providers the user has turned off. Both stores consult it (via
@@ -106,6 +109,7 @@ final class AppContainer {
         let iCloudSync = ICloudUsageSyncStore(dataStore: dataStore)
         let machineUsage = MachineUsageStore()
         let agentSessions = AgentSessionStore()
+        let remoteAgentStatus = RemoteAgentStatusStore()
         // Re-enabling a provider should fetch it promptly, so clear any leftover failure backoff before
         // the enablement wake refreshes. `weak` breaks the cycle (dataStore already captures enablement).
         enablement.onProviderEnabled = { [weak dataStore] id in dataStore?.clearFailureBackoff(for: id) }
@@ -139,6 +143,7 @@ final class AppContainer {
         self.dataStore = dataStore
         self.machineUsage = machineUsage
         self.agentSessions = agentSessions
+        self.remoteAgentStatus = remoteAgentStatus
         self.iCloudSync = iCloudSync
 
         // The resets popover's claim service, sharing the Codex provider's credential loading and HTTP
@@ -230,6 +235,7 @@ final class AppContainer {
             dataStore: dataStore,
             machineUsage: machineUsage,
             agentSessions: agentSessions,
+            remoteAgentStatus: remoteAgentStatus,
             telemetry: telemetry
         )
         localAPI.start()
@@ -291,6 +297,7 @@ final class AppContainer {
         dataStore: WidgetDataStore,
         machineUsage: MachineUsageStore,
         agentSessions: AgentSessionStore,
+        remoteAgentStatus: RemoteAgentStatusStore,
         telemetry: TelemetryRecorder
     ) -> Task<Void, Never> {
         Task {
@@ -299,7 +306,8 @@ final class AppContainer {
                 async let providers: Void = dataStore.refreshAll()
                 async let machines: Void = machineUsage.refresh()
                 async let sessions: Void = agentSessions.refresh()
-                _ = await (providers, machines, sessions)
+                async let remoteAgents: Void = remoteAgentStatus.refresh()
+                _ = await (providers, machines, sessions, remoteAgents)
                 // Re-evaluate quota pace milestones every tick — after the refresh so it sees fresh data,
                 // and on every loop (not just on a fetch) so pace worsening from elapsed time alone still
                 // alerts even with the popover closed.

@@ -8,6 +8,7 @@ struct PopoverFooter: View {
     let dataStore: WidgetDataStore
     let machineUsage: MachineUsageStore
     let agentSessions: AgentSessionStore
+    let remoteAgentStatus: RemoteAgentStatusStore
     let horizontalPadding: CGFloat
     let onHeightChange: (PopoverScreen, CGFloat) -> Void
 
@@ -90,7 +91,10 @@ struct PopoverFooter: View {
     }
 
     private var isUpdating: Bool {
-        !dataStore.refreshingProviderIDs.isEmpty || machineUsage.isRefreshing || agentSessions.isRefreshing
+        !dataStore.refreshingProviderIDs.isEmpty
+            || machineUsage.isRefreshing
+            || agentSessions.isRefreshing
+            || remoteAgentStatus.isRefreshing
     }
 
     private func refreshNow() {
@@ -99,13 +103,19 @@ struct PopoverFooter: View {
             async let providers: Void = dataStore.refreshAll(force: true)
             async let machines: Void = machineUsage.refresh(force: true)
             async let sessions: Void = agentSessions.refresh(force: true)
-            _ = await (providers, machines, sessions)
+            async let remoteAgents: Void = remoteAgentStatus.refresh(force: true)
+            _ = await (providers, machines, sessions, remoteAgents)
         }
     }
 
     private func updateStatusText(now: Date) -> String {
         if isUpdating { return "Updating…" }
-        let base = [dataStore.lastRefreshAt, machineUsage.lastRefreshAt, agentSessions.lastRefreshAt]
+        let base = [
+            dataStore.lastRefreshAt,
+            machineUsage.lastRefreshAt,
+            agentSessions.lastRefreshAt,
+            remoteAgentStatus.lastRefreshAt,
+        ]
             .compactMap { $0 }.max() ?? now
         let remaining = max(0, base.addingTimeInterval(RefreshSetting.interval).timeIntervalSince(now))
         let totalSeconds = Int(remaining.rounded(.up))

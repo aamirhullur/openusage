@@ -6,7 +6,7 @@
 - bundle id: `local.openusage.fork`
 - executable: `OpenUsageFork`
 - local API: `127.0.0.1:6737`
-- local development version: `0.7.7-beta.1-fork.4-dev` (no upstream tag)
+- local development version: `0.7.7-beta.1-fork.5-dev` (no upstream tag)
 - logs: `~/Library/Logs/OpenUsageFork/OpenUsage.log`
 - Sparkle: disabled because the bundle has no `SUFeedURL`
 - PostHog telemetry: SDK and dependency removed; the retained sink is a no-op
@@ -39,3 +39,6 @@ Fork.4 adds a process-backed local session card and opt-in Tailscale/SSH discove
 is original OpenUsage code inspired by CodexBar's public design, not a CodexBar installation or runtime
 dependency. Remote configuration stays in the fork's isolated preferences and is not compiled into or
 committed with the app.
+
+Fork.5 reads only a credential-free `agent-status.json` sibling of the configured Usage Hub snapshot.
+The included Hermes producer artifacts are never installed by the Mac build script.

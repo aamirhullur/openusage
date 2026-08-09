@@ -60,6 +60,11 @@ editor that owns a session. It activates that app only after the click. Remote s
 Tailscale host discovery and a fixed-command, BatchMode SSH probe are both off by default and accept
 only hostnames explicitly entered in Settings. Runner and admin aliases are rejected.
 
+The same card reserves separate aggregate-only rows for Nia and Gilfoyle. When a reviewed Hermes
+bridge publishes `agent-status.json` beside the configured Usage Hub snapshot, those rows show running
+or idle activity, health, and an optional bounded project label. Missing, stale, or invalid data is
+shown as `Unavailable` and never hides machine usage history.
+
 ## Rows
 
 **Metrics with a limit** (session, weekly, credits with a cap) show a progress bar with:

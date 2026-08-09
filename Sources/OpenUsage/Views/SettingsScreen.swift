@@ -71,7 +71,10 @@ struct SettingsScreen: View {
                 }
             }
             MachineUsageSettingsSection(store: container.machineUsage)
-            AgentSessionSettingsSection(store: container.agentSessions)
+            AgentSessionSettingsSection(
+                store: container.agentSessions,
+                remoteStatus: container.remoteAgentStatus
+            )
             ICloudSyncSettingsSection(sync: container.iCloudSync)
             section("Appearance") {
                 row("Icon Style") {

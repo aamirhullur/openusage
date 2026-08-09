@@ -354,6 +354,7 @@ struct DashboardView: View {
                     dataStore: dataStore,
                     machineUsage: container.machineUsage,
                     agentSessions: container.agentSessions,
+                    remoteAgentStatus: container.remoteAgentStatus,
                     horizontalPadding: Self.footerHorizontalPadding
                 ) { screen, height in
                     heightCoordinator.setFooter(height, for: screen)
