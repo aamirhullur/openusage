@@ -35,10 +35,15 @@ persisting an email or organization name in the title.
 
 ## Session discovery
 
-Fork.4 adds a process-backed local session card and opt-in Tailscale/SSH discovery. The implementation
-is original OpenUsage code inspired by CodexBar's public design, not a CodexBar installation or runtime
-dependency. Remote configuration stays in the fork's isolated preferences and is not compiled into or
-committed with the app.
+Fork.4 adds process-backed local session discovery and opt-in Tailscale/SSH discovery. The
+implementation is original OpenUsage code inspired by CodexBar's public design, not a CodexBar
+installation or runtime dependency. Remote configuration stays in the fork's isolated preferences and
+is not compiled into or committed with the app.
 
 Fork.5 reads only a credential-free `agent-status.json` sibling of the configured Usage Hub snapshot.
 The included Hermes producer artifacts are never installed by the Mac build script.
+
+The machine usage, project breakdown, live sessions, and remote agent status all render on the **Fleet**
+screen, reached from a single Fleet nav row on the dashboard. Earlier fork builds showed these as
+separate Machines & Agents and Live Sessions cards stacked on the dashboard; they are now folded into
+the one Fleet screen (see [Dashboard](dashboard.md)).

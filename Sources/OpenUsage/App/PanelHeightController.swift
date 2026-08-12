@@ -129,6 +129,7 @@ final class PanelHeightController {
     private static func heightKey(for screen: PopoverScreen) -> String {
         switch screen {
         case .dashboard: "openusage.panel.height.dashboard"
+        case .fleet: "openusage.panel.height.fleet"
         case .customize: "openusage.panel.height.customize"
         case .settings: "openusage.panel.height.settings"
         }

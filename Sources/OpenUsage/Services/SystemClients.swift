@@ -13,12 +13,30 @@ struct ProcessEnvironmentReader: EnvironmentReading {
 
     private static let identityKeys = Set(ShellEnvironmentSnapshot.capturedKeys)
 
+    /// Keys that describe one Claude Code session's profile, not the machine, when they arrive from
+    /// inside a running session: launching this app from such a terminal leaks the session
+    /// environment (open forwards it), and honoring the leaked home re-anchors the persisted account
+    /// registry to that profile and drops the real default account's card. The process-env value is
+    /// ignored for these keys whenever session markers are present; a deliberate machine-wide export
+    /// still resolves through the snapshot and login-shell layers below.
+    private static let sessionScopedKeys: Set<String> = ["CLAUDE_CONFIG_DIR"]
+
+    private var isClaudeCodeSessionEnvironment: Bool {
+        processEnvironment["CLAUDECODE"] != nil
+            || processEnvironment["CLAUDE_PID"] != nil
+            || processEnvironment.keys.contains { $0.hasPrefix("CLAUDE_CODE_") }
+    }
+
     func value(for name: String) -> String? {
         // The process environment first (set by launchd, `launchctl setenv`, or a terminal launch),
         // then the captured login-shell environment — so keys a user exports in their shell profile
         // still resolve in a packaged app launched from Finder/Dock. See `LoginShellEnvironment`.
         if let value = processEnvironment[name]?.nilIfEmpty {
-            return value
+            if Self.sessionScopedKeys.contains(name), isClaudeCodeSessionEnvironment {
+                AppLog.info(.config, "\(name) ignored: inherited from a Claude Code session environment")
+            } else {
+                return value
+            }
         }
         // Identity-relevant keys (provider home overrides, OAuth endpoint switches) resolve from the
         // persisted shell-environment snapshot when one exists: those facts — including "verifiably

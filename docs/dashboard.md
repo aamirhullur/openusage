@@ -24,46 +24,53 @@ When any enabled provider tracks daily spend (Claude, Codex, Cursor, Grok, or Op
 
 The ring center is always two short lines — a compact number on top and a quiet unit underneath (`$533` / `dollars`, `12.4` / `million`, or `$1.37` / `MTok`) — so Cost/MTok and big totals stay readable in the hole. Cost modes keep the `$` on the number. Hover the center for the exact one-line figure (and a note when any contributor's dollars are a local estimate — Cost and Cost/MTok only). Each provider keeps a fixed color drawn from its brand (Claude's terracotta, OpenAI's green, and so on), and even a tiny share keeps a visible sliver of the ring. Providers with nothing for the selected metric simply don't appear — they're never counted as zero. (An enabled provider counts even if you've hidden its own spend rows in Customize; other dollar rows, like OpenRouter's API spend, never mix in.) The header's share icon (or right-clicking the card) copies a branded PNG of the ring to your clipboard, just like sharing a provider card. The header also carries a small ⓘ naming the providers that feed the total. A period with nothing to show for the active metric shows a quiet empty state instead of hiding the card. Don't want the card at all? Turn it off with **Show Total Spend** at the top of [Settings](settings.md).
 
-## Machines & Agents
+## Fleet
 
-The isolated local fork can show a **Machines & Agents** card between Total Spend and the provider
-cards. It reads a user-configured, read-only HTTPS snapshot and groups cost, tokens, source count, and
-oldest-source freshness under Mac, Hermes VM, Nia, and Gilfoyle. Sources whose `last_sync_at` is
-`null` or missing remain visible as pending sync, so one collector that has not completed its first
-sync does not hide valid rows from other sources. A malformed non-null timestamp still invalidates the
-snapshot. Switch between Today, 7 Days, and 30 Days; calendar boundaries use America/New_York.
+The isolated local fork adds a compact **Fleet** button in the Total Spend header, next to the copy
+button: a laptop icon with a small green dot when any session is live. Click it to open the Fleet
+screen. If the Total Spend card is hidden (its setting is off, or no enabled provider tracks spend),
+the entry falls back to a single-row Fleet nav card at the bottom of the dashboard showing the title,
+a short summary (like `2 machines, 1 live`), the green live dot, and a chevron; when machine usage is
+not set up and no local sessions are found, that summary reads `Set up in Settings`. The Fleet entry
+stays visible while either the machine-usage or live-sessions setting is on; it hides only when both
+are off. It replaces the old **Machines & Agents** and **Live Sessions** dashboard cards, folding
+both into the Fleet screen.
 
-Machine history stays separate from provider cards. It never duplicates the account-wide Session or
-Weekly quota bars. A failed refresh keeps the last good snapshot visible and marks it as cached or
-outdated instead of replacing it with empty data.
+### Fleet screen
 
-The card's second control switches between **Machine**, **Source**, and **Project** breakdowns, while
-**Cost / Tokens** chooses the ranking metric. A compact KPI strip shows spend, tokens, attributed
-projects, and row coverage. Selecting a machine or source scopes the Project view. Claude rows carry
-the project labels collected by Usage Hub; Codex and Hermes sources say project attribution is
-unavailable rather than presenting a misleading zero. Project labels that match bounded local Git
-worktree metadata collapse under their canonical repository and expose their worktree names in the
-expanded row. Collector labels derived from a local path are resolved in memory and never rendered
-verbatim; an unmatched value becomes a stable non-reversible `Private project` label. No local path
-is uploaded or persisted into the snapshot.
+The Fleet screen opens from the Fleet entry and holds everything about your machines, projects, and live
+sessions in one place. A back button returns to the dashboard, and one period picker at the top
+(**Today**, **7 Days**, **30 Days**) drives the whole screen; calendar boundaries use
+America/New_York. Top to bottom:
 
-## Live Sessions
-
-The local fork's **Live Sessions** card lists running Claude and Codex CLI processes by machine and
-privacy-safe project/worktree label. Discovery uses bounded macOS process metadata; it does not read
-process environments, prompts, transcript contents, or command arguments. Raw working directories
-exist only long enough to resolve the same canonical or non-reversible private project labels used by
-Machines & Agents. The card keeps at most 64 processes and persists none of them.
-
-An **Open** action is available only when OpenUsage can identify the already-running local terminal or
-editor that owns a session. It activates that app only after the click. Remote sessions are read-only.
-Tailscale host discovery and a fixed-command, BatchMode SSH probe are both off by default and accept
-only hostnames explicitly entered in Settings. Runner and admin aliases are rejected.
-
-The same card reserves separate aggregate-only rows for Nia and Gilfoyle. When a reviewed Hermes
-bridge publishes `agent-status.json` beside the configured Usage Hub snapshot, those rows show running
-or idle activity, health, and an optional bounded project label. Missing, stale, or invalid data is
-shown as `Unavailable` and never hides machine usage history.
+- **Summary** - the total spend for the selected period in large type on the left, with tokens and a
+  `N machines, N projects` line on the right. Data comes from the read-only HTTPS snapshot you
+  configure in Settings.
+- **Machines** - a fixed hierarchy instead of the old Machine/Source/Project picker. Each top-level
+  machine (Mac and Hermes VM) is a bold row showing both cost and tokens, with its sources nested
+  beneath in muted rows. The Mac row shows a small green `N live` chip when local sessions are running.
+  Nia and Gilfoyle are usage-hub agents, so they appear as indented rows under the Hermes VM with a
+  status dot (green running, gray idle, orange unavailable) and their usage or `No usage`. When the
+  Hermes bridge is not configured or its status is unavailable, a small amber line notes that Nia and
+  Gilfoyle status needs the Hermes bridge. The header shows snapshot freshness (`Snapshot just now`,
+  `Snapshot 32m ago`), or a cached/outdated notice after a failed refresh. Machine history stays
+  separate from provider cards and never duplicates the account-wide Session or Weekly quota bars.
+- **Projects** - Claude-attributed projects ranked by spend, each with a thin proportion bar relative
+  to the top project and its cost on the right. Capped at eight rows with a `Show N more` expansion;
+  click a project to reveal its worktree labels. Codex and Hermes sources say project attribution is
+  unavailable rather than showing a misleading zero. Project labels that match bounded local Git
+  worktree metadata collapse under their canonical repository. Collector labels derived from a local
+  path are resolved in memory and never rendered verbatim; an unmatched value becomes a stable
+  non-reversible `Private project` label. No local path is uploaded or persisted into the snapshot.
+- **Live Sessions** - discovered Claude and Codex CLI sessions grouped by host, each with a
+  privacy-safe project/worktree label. The header shows `N active` (green when any are running). Local
+  Mac discovery uses bounded macOS process metadata; it does not read process environments, prompts,
+  transcript contents, or command arguments, keeps at most 64 processes, and persists none of them. An
+  **Open** action is available only when OpenUsage can identify the already-running local terminal or
+  editor that owns a session, and activates that app only after the click. With the opt-in Tailscale or
+  SSH discovery on (see [Settings](settings.md)), sessions found on approved remote hosts appear under
+  their host labeled Remote, and approved hosts with no sessions show a status row (name plus
+  Online/Offline). Remote agent status (Nia, Gilfoyle) lives in the Machines card, not here.
 
 ## Rows
 
@@ -128,8 +135,8 @@ When OpenUsage ships a new default metric, existing layouts get it once. If you 
 
 | Key | Action |
 |---|---|
-| Return | From the dashboard, open Customize; from a provider detail, return to the provider list; from the provider list or Settings, return to the dashboard |
-| Esc | From a provider detail, return to the provider list; from the provider list or Settings, return to the dashboard; from the dashboard, close the popover |
+| Return | From the dashboard, open Customize; from a provider detail, return to the provider list; from the provider list, Fleet, or Settings, return to the dashboard |
+| Esc | From a provider detail, return to the provider list; from the provider list, Fleet, or Settings, return to the dashboard; from the dashboard, close the popover |
 | ⌘Z | Undo the last customization change (app-wide; repeat to step back) |
 | ⌘R | Refresh now from the dashboard or Settings (skips the cache) |
 | ⌘, | Open / close Settings (in the popover) |

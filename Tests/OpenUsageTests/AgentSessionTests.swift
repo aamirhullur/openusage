@@ -208,6 +208,37 @@ final class AgentSessionTests: XCTestCase {
         XCTAssertEqual(store.snapshot?.sessions.map(\.id), ["remote"])
     }
 
+    func testDisablingSessionsClearsDiscoveredSnapshot() async {
+        let defaults = makeDefaults()
+        defaults.set(true, forKey: AgentSessionSetting.showKey)
+        let store = AgentSessionStore(
+            defaults: defaults,
+            localScan: { now in
+                [AgentSession(
+                    id: "local", provider: .claude, state: .running, origin: .local,
+                    machineID: "mac", machineName: "Mac", projectName: "openusage-fork",
+                    worktreeName: nil, startedAt: nil, lastSeenAt: now, ownerPID: 42
+                )]
+            },
+            hostScan: { _ in [] },
+            sshScan: { _, _, _, _ in [] }
+        )
+
+        await store.refresh(force: true)
+        XCTAssertEqual(store.liveSessions.map(\.id), ["local"])
+        XCTAssertEqual(store.localSessions.map(\.id), ["local"])
+        XCTAssertEqual(store.sessions(onMachine: "mac").map(\.id), ["local"])
+
+        // Turning the feature off must empty the visible list on the next refresh, not leave the last
+        // discovered sessions stranded on screen.
+        defaults.set(false, forKey: AgentSessionSetting.showKey)
+        await store.refresh(force: true)
+
+        XCTAssertNil(store.snapshot)
+        XCTAssertTrue(store.liveSessions.isEmpty)
+        XCTAssertNil(store.lastRefreshAt)
+    }
+
     private func makeDefaults() -> UserDefaults {
         let name = "OpenUsageTests.AgentSessions.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: name)!

@@ -90,7 +90,7 @@ struct ICloudSyncSettingsSection: View {
                     }
                 }
                 TimelineView(.periodic(from: .now, by: 60)) { context in
-                    Text("Updated \(relativeAge(document.updatedAt, now: context.date))")
+                    Text("Updated \(RelativeAge.string(document.updatedAt, now: context.date))")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
@@ -110,13 +110,5 @@ struct ICloudSyncSettingsSection: View {
             .padding(.top, 8)
             .padding(.bottom, 8)
             .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func relativeAge(_ date: Date, now: Date) -> String {
-        let seconds = max(0, now.timeIntervalSince(date))
-        if seconds < 60 { return "just now" }
-        if seconds < 3_600 { return "\(max(1, Int(seconds / 60)))m ago" }
-        if seconds < 86_400 { return "\(max(1, Int(seconds / 3_600)))h ago" }
-        return "\(max(1, Int(seconds / 86_400)))d ago"
     }
 }

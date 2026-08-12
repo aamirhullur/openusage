@@ -4,17 +4,32 @@ import Observation
 /// in place (the popover has no window stack); Esc backs out to the dashboard first.
 enum PopoverScreen: Hashable, Sendable {
     case dashboard
+    case fleet
     case customize
     case settings
 
     /// Left-to-right order for the popover's horizontal screen-switch slide: the dashboard is home on
-    /// the left, with Customize and Settings to its right. The slide reads its direction from these
-    /// ranks — a higher-ranked target enters from the trailing edge, a lower one from the leading edge.
+    /// the left, with Fleet, Customize, and Settings to its right. The slide reads its direction from
+    /// these ranks - a higher-ranked target enters from the trailing edge, a lower one from the leading
+    /// edge. Fleet sits between the dashboard and Customize because the dashboard's Fleet nav row opens
+    /// it, so it reads as one step to the right of home.
     var slideRank: Int {
         switch self {
         case .dashboard: 0
-        case .customize: 1
-        case .settings: 2
+        case .fleet: 1
+        case .customize: 2
+        case .settings: 3
+        }
+    }
+
+    /// Whether this screen pins a fixed top navigation bar (`PopoverTopBar`). The dashboard and the
+    /// Fleet screen carry their own in-content headers instead, so they pin no bar. Both `PopoverTopBar`
+    /// and `PanelHeightCoordinator` read this so the "does this screen reserve top-bar height" rule lives
+    /// in one place.
+    var hasPinnedTopBar: Bool {
+        switch self {
+        case .dashboard, .fleet: false
+        case .customize, .settings: true
         }
     }
 }

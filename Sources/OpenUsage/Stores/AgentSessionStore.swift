@@ -47,8 +47,33 @@ final class AgentSessionStore {
             || defaults.bool(forKey: AgentSessionSetting.sshEnabledKey)
     }
 
+    /// Every discovered CLI session, of any origin (local plus SSH). "Live" everywhere in the UI counts
+    /// these; running remote agents are status only and never count here.
+    var liveSessions: [AgentSession] {
+        snapshot?.sessions ?? []
+    }
+
+    /// Only the sessions running on this Mac.
+    var localSessions: [AgentSession] {
+        liveSessions.filter { $0.origin == .local }
+    }
+
+    /// The discovered sessions running on a given host, used for the machine row's live chip.
+    func sessions(onMachine machineID: String) -> [AgentSession] {
+        liveSessions.filter { $0.machineID == machineID }
+    }
+
     func refresh(force: Bool = false) async {
-        guard isEnabled, !isRefreshing else { return }
+        // Disabling the feature must not leave a stale session list behind. Clear it here so the next
+        // refresh (periodic or a toggle-driven one) empties what the dashboard and Fleet screen show.
+        guard isEnabled else {
+            snapshot = nil
+            lastRefreshAt = nil
+            sessionFetchAt = nil
+            errorMessage = nil
+            return
+        }
+        guard !isRefreshing else { return }
         let current = now()
         if !force, let sessionFetchAt, current.timeIntervalSince(sessionFetchAt) < 30 { return }
 

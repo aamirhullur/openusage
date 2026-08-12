@@ -1,33 +1,27 @@
 import CryptoKit
 import Foundation
 
-enum MachineUsageMetric: String, CaseIterable, Identifiable, Sendable {
-    case cost
-    case tokens
+/// The snapshot-freshness verdict the Fleet machines header renders. The view maps each case to text
+/// and picks the notice tint from `isNotice`.
+enum MachineUsageFreshness: Equatable, Sendable {
+    /// A first refresh is in flight and there is nothing to show yet.
+    case refreshing
+    /// No snapshot URL is configured.
+    case unconfigured
+    /// The last refresh failed; carries the friendly error message.
+    case error(String)
+    /// A cached snapshot is older than the freshness window; carries when it was generated.
+    case stale(Date)
+    /// A live snapshot generated at the given time.
+    case fresh(Date)
+    /// Nothing to show (no snapshot, no error, configured) - the header stays empty.
+    case none
 
-    var id: String { rawValue }
-    var label: String { rawValue.capitalized }
-}
-
-enum MachineUsageBreakdownDimension: String, CaseIterable, Identifiable, Sendable {
-    case machine
-    case source
-    case project
-
-    var id: String { rawValue }
-    var label: String { rawValue.capitalized }
-}
-
-enum MachineUsageScope: Equatable, Sendable {
-    case all
-    case machine(MachineUsageMachine)
-    case source(String)
-
-    var label: String? {
+    /// Whether the header should render this in the notice tint rather than the quiet secondary tint.
+    var isNotice: Bool {
         switch self {
-        case .all: nil
-        case .machine(let machine): machine.title
-        case .source(let sourceID): sourceID
+        case .unconfigured, .error, .stale: true
+        case .refreshing, .fresh, .none: false
         }
     }
 }
@@ -262,7 +256,6 @@ enum MachineUsageBreakdownAggregator {
     static func make(
         snapshot: MachineUsageSnapshot,
         period: MachineUsagePeriod,
-        scope: MachineUsageScope = .all,
         projectCatalog: MachineUsageProjectCatalog = .empty,
         now: Date = Date()
     ) -> MachineUsageBreakdown {
@@ -278,13 +271,7 @@ enum MachineUsageBreakdownAggregator {
             sourcesByID[source.id] = source
         }
 
-        let scopedSources = sourcesByID.values.filter { source in
-            switch scope {
-            case .all: true
-            case .machine(let machine): source.machine == machine.rawValue
-            case .source(let sourceID): source.id == sourceID
-            }
-        }
+        let scopedSources = Array(sourcesByID.values)
         let scopedSourceIDs = Set(scopedSources.map(\.id))
         let rows = snapshot.rows.filter { row in
             guard scopedSourceIDs.contains(row.sourceID),

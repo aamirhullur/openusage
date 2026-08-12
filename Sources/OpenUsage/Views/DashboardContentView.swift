@@ -55,14 +55,7 @@ struct DashboardContentView: View {
             TotalSpendCard()
                 .padding(.bottom, density.sectionSpacing)
         }
-        if showMachineUsage {
-            MachineUsageCard(store: container.machineUsage)
-                .padding(.bottom, density.sectionSpacing)
-        }
-        if showAgentSessions {
-            AgentSessionsCard(store: container.agentSessions, remoteStatus: container.remoteAgentStatus)
-                .padding(.bottom, density.sectionSpacing)
-        }
+        // Provider widgets sit directly under Total Spend; the Fleet nav row goes last.
         if layout.displayGroups.isEmpty {
             Text("Turn on Customize to choose what to show.")
                 .font(.subheadline)
@@ -76,6 +69,16 @@ struct DashboardContentView: View {
                 reorderSpaceName: reorderSpaceName,
                 reorderLift: $reorderLift
             )
+        }
+        // The Fleet entry normally lives as the compact button in the Total Spend header. This nav
+        // row is the fallback so Fleet stays reachable when that card is hidden (toggle off or no
+        // spend-capable provider). Hidden entirely only when both fleet settings are off.
+        if !(showTotalSpend && layout.hasSpendCapableProvider), showMachineUsage || showAgentSessions {
+            FleetNavCard(
+                machineUsage: container.machineUsage,
+                sessions: container.agentSessions
+            )
+            .padding(.top, density.sectionSpacing)
         }
     }
 }

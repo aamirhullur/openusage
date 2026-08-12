@@ -17,20 +17,29 @@ Settings lives inside the popover — there is no separate window. Open it from 
 The isolated local fork adds a **Show Machine Usage** switch and a Snapshot URL field. The URL must
 use HTTPS and cannot contain credentials, a query, or a fragment. It is stored only in this app's local
 preferences; no endpoint is compiled into the app or repository. **Refresh Machines** validates the
-field and fetches the read-only snapshot. Turning the switch off hides the dashboard card and stops its
-refreshes without deleting the last good cache.
+field and fetches the read-only snapshot. Machine usage shows in the dashboard's **Fleet** row and on
+the Fleet screen (see [Dashboard](dashboard.md)). Turning the switch off contributes to hiding the
+Fleet row (hidden only when both this and Live Sessions are off) and stops its refreshes without
+deleting the last good cache.
 
 ## Live Sessions
 
-**Show Live Sessions** controls the ephemeral local process card. It is on by default; local discovery
-never reads command arguments, environment variables, or transcript contents and does not persist a
-session list.
+**Show Live Sessions** controls the ephemeral local process discovery shown on the Fleet screen. It is
+on by default; local discovery never reads command arguments, environment variables, or transcript
+contents and does not persist a session list. Turning it off contributes to hiding the dashboard's
+Fleet row (hidden only when both this and Show Machine Usage are off).
+
+Turning **Show Live Sessions** off also clears any already-discovered sessions right away, so nothing
+stale lingers on the Fleet screen.
 
 **Tailscale Discovery** is off by default. When enabled, OpenUsage runs the local Tailscale CLI's
 machine-readable status command and retains only online/offline state for the comma-separated approved
 hosts. User, tailnet, and IP fields are ignored. **Read-only SSH Probe** is separately off by default.
 It accepts one non-admin SSH config alias and uses BatchMode, strict known-host checking, short
 connection/time bounds, and a fixed process-list command. It cannot send prompts or agent commands.
+Discovered remote sessions appear on the Fleet screen's Live Sessions card, grouped under their host
+and labeled Remote; approved hosts with no sessions show as a status row (name plus Online/Offline).
+The "remote discovery is off" hint stays in Settings and never appears on the Fleet screen.
 
 Nia and Gilfoyle status does not need another URL field. OpenUsage derives `agent-status.json` beside the
 credential-free Machines snapshot URL. If that optional file has not been published, both agent rows stay

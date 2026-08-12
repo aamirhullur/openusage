@@ -38,12 +38,13 @@ final class PanelHeightCoordinator {
         recomposeIdeal(for: screen)
     }
 
-    /// Sum a screen's measured parts into its ideal window height. The dashboard shows no top bar; other
-    /// screens pin it to `topBarHeight`. A zero/absent scroll content leaves the ideal unset (not yet
-    /// measured), so the view keeps the size the controller opened at until a real measurement lands.
+    /// Sum a screen's measured parts into its ideal window height. Screens without a pinned top bar (the
+    /// dashboard and Fleet) reserve no bar height; the others pin it to `topBarHeight`. A zero/absent
+    /// scroll content leaves the ideal unset (not yet measured), so the view keeps the size the
+    /// controller opened at until a real measurement lands.
     private func recomposeIdeal(for screen: PopoverScreen) {
         guard let content = measuredScrollContent[screen], content > 0 else { return }
-        let topBar: CGFloat = screen == .dashboard ? 0 : topBarHeight
+        let topBar: CGFloat = screen.hasPinnedTopBar ? topBarHeight : 0
         let footer = measuredFooter[screen] ?? 0
         measuredIdeal[screen] = topBar + footer + content
     }

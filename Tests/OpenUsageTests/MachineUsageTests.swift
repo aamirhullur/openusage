@@ -157,29 +157,6 @@ final class MachineUsageTests: XCTestCase {
         XCTAssertEqual(claude.projectAttribution, .available(attributedRows: 1, totalRows: 1))
     }
 
-    func testSourceScopeDoesNotPresentMissingCodexProjectsAsZeroUsage() throws {
-        let snapshot = try MachineUsageCodec.decode(Data(Self.fixtureJSON.utf8))
-        let now = try XCTUnwrap(OpenUsageISO8601.date(from: "2026-03-08T17:00:00Z"))
-
-        let breakdown = MachineUsageBreakdownAggregator.make(
-            snapshot: snapshot,
-            period: .today,
-            scope: .source("source-03"),
-            now: now
-        )
-
-        XCTAssertEqual(breakdown.rowCount, 1)
-        XCTAssertEqual(breakdown.totalTokens, 300)
-        XCTAssertEqual(breakdown.costUSD, 3.75)
-        XCTAssertTrue(breakdown.projects.isEmpty)
-        XCTAssertEqual(breakdown.unsupportedSourceCount, 1)
-        XCTAssertEqual(breakdown.sources.first?.projectAttribution, .unavailable)
-        XCTAssertEqual(breakdown.machines.count, 1)
-        XCTAssertEqual(breakdown.machines.first?.machine, .mac)
-        XCTAssertEqual(breakdown.machines.first?.totalTokens, 300)
-        XCTAssertEqual(breakdown.machines.first?.sourceCount, 1)
-    }
-
     func testUnsupportedSourceProjectLabelIsNotAttributed() {
         let snapshot = MachineUsageSnapshot(
             generatedAt: Self.now,

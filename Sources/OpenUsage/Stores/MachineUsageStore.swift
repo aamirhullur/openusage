@@ -66,24 +66,40 @@ final class MachineUsageStore {
 
     func breakdown(
         for period: MachineUsagePeriod,
-        scope: MachineUsageScope = .all,
         now: Date = Date()
     ) -> MachineUsageBreakdown? {
         guard let snapshot else { return nil }
         return MachineUsageBreakdownAggregator.make(
             snapshot: snapshot,
             period: period,
-            scope: scope,
             projectCatalog: projectCatalog,
             now: now
         )
     }
 
+    /// How old the hub snapshot may grow before it reads as outdated. The hub publishes on its own
+    /// cadence, independent of this app's refresh timer, so the bar is sized for a slow producer:
+    /// refetching cannot make the published file younger, and judging it against the app's five-minute
+    /// interval kept the badge orange even when every fetch succeeded.
+    static let snapshotStaleAfter: TimeInterval = 45 * 60
+
     func isStale(at date: Date = Date()) -> Bool {
         guard let snapshot else { return false }
         return !isConfigured
             || errorMessage != nil
-            || date.timeIntervalSince(snapshot.generatedAt) > RefreshSetting.interval * 2
+            || date.timeIntervalSince(snapshot.generatedAt) > Self.snapshotStaleAfter
+    }
+
+    /// The single freshness verdict the Fleet machines header renders, so the view holds no branching
+    /// tuple. Ordered by precedence: a first refresh with no data yet, an unset endpoint, a refresh
+    /// error, a stale snapshot, then the live snapshot's age.
+    func freshness(at now: Date = Date()) -> MachineUsageFreshness {
+        if isRefreshing, snapshot == nil { return .refreshing }
+        if !isConfigured { return .unconfigured }
+        if let error = errorMessage { return .error(error) }
+        guard let snapshot else { return .none }
+        if isStale(at: now) { return .stale(snapshot.generatedAt) }
+        return .fresh(snapshot.generatedAt)
     }
 
     func refresh(force: Bool = false) async {

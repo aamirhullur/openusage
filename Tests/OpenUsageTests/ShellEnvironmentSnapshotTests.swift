@@ -87,6 +87,44 @@ final class ShellEnvironmentSnapshotTests: XCTestCase {
         XCTAssertEqual(reader.value(for: "CODEX_HOME"), "/tmp/exported")
     }
 
+    func testReaderIgnoresSessionScopedClaudeHomeFromClaudeCodeSession() {
+        // Launching the app from inside a Claude Code session leaks that session's environment,
+        // including CLAUDE_CONFIG_DIR. With session markers present the process-env value must be
+        // ignored so the leaked profile can never re-anchor the account registry; resolution falls
+        // through to the snapshot layer (here: verifiably no export).
+        let reader = ProcessEnvironmentReader(
+            processEnvironment: [
+                "CLAUDE_CONFIG_DIR": "/tmp/leaked-work-profile",
+                "CLAUDE_CODE_SESSION_ID": "abc123",
+            ],
+            shellEnvironment: LoginShellEnvironment(runner: FixedRunner(stdout: "unused")),
+            launchSnapshot: { ShellEnvironmentSnapshot(values: [:], capturedAt: Date()) }
+        )
+
+        XCTAssertNil(reader.value(for: "CLAUDE_CONFIG_DIR"))
+        // Non-session-scoped keys keep resolving from the process environment as before.
+        XCTAssertEqual(
+            ProcessEnvironmentReader(
+                processEnvironment: ["CODEX_HOME": "/tmp/exported", "CLAUDECODE": "1"],
+                shellEnvironment: LoginShellEnvironment(runner: FixedRunner(stdout: "unused")),
+                launchSnapshot: { nil }
+            ).value(for: "CODEX_HOME"),
+            "/tmp/exported"
+        )
+    }
+
+    func testReaderHonorsClaudeHomeWithoutSessionMarkers() {
+        // A deliberate export (launchctl setenv, or a plain terminal launch with no Claude Code
+        // session markers) still resolves from the process environment.
+        let reader = ProcessEnvironmentReader(
+            processEnvironment: ["CLAUDE_CONFIG_DIR": "/tmp/deliberate"],
+            shellEnvironment: LoginShellEnvironment(runner: FixedRunner(stdout: "unused")),
+            launchSnapshot: { nil }
+        )
+
+        XCTAssertEqual(reader.value(for: "CLAUDE_CONFIG_DIR"), "/tmp/deliberate")
+    }
+
     func testReaderServesSnapshotFactsWhileTheCaptureIsCold() {
         // A main-thread read never triggers the capture, so this cold shell layer answers "unknown".
         let cold = LoginShellEnvironment(runner: FixedRunner(stdout: "unused"))

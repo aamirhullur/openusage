@@ -7,9 +7,11 @@
 - The Dashboard and Settings footer shows `Next update in Nm`. **Clicking it (or pressing ⌘R while that footer is present)** refreshes immediately, skipping the cache.
 - The one-shot `openusage` command reuses this same persisted cache for five minutes, refreshes missing or stale entries without starting the app, and exits. `openusage --force` runs the same forced provider refresh as ⌘R regardless of cache age.
 - While a provider is fetching, a small spinner appears next to its name (and one shows in the footer beside the countdown), so you can tell a refresh is in flight rather than wondering if the numbers are stale.
-- When Machines & Agents is configured and enabled, its snapshot refreshes on launch, on the same
-  five-minute cadence, and with the footer's manual refresh. It runs separately from provider quota
-  requests, so machine history never changes or duplicates account-wide quota bars.
+- When machine usage is configured and enabled, the Fleet snapshot (machines, projects, and remote
+  agent status) refreshes on launch, on the same five-minute cadence, and with the footer's manual
+  refresh. Local session discovery refreshes alongside it. This all runs separately from provider quota
+  requests, so machine history never changes or duplicates account-wide quota bars. See the Fleet
+  screen in [Dashboard](dashboard.md).
 - With [iCloud Sync](icloud-sync.md) on, a refresh batch writes one machine-history file after the whole
   batch finishes. Manual provider refreshes write after that provider finishes, and adjacent changes are
   debounced into one write.

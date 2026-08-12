@@ -24,6 +24,37 @@ enum MachineUsageMachine: String, CaseIterable, Codable, Identifiable, Sendable 
         case .nia, .gilfoyle: "cpu"
         }
     }
+
+    /// Topology: the machine this one is nested under in the Fleet view, or `nil` for a top-level
+    /// machine. Nia and Gilfoyle are usage-hub agents that live on the Hermes VM, so they render as
+    /// sub-rows under it rather than as their own top-level machines. The switch is exhaustive, so a new
+    /// machine must declare where it sits.
+    var parent: MachineUsageMachine? {
+        switch self {
+        case .mac, .hermesVM: nil
+        case .nia, .gilfoyle: .hermesVM
+        }
+    }
+
+    /// The remote agent status id for a usage-hub agent, used to color its status dot from
+    /// `RemoteAgentStatusStore`. Non-agent machines have none.
+    var remoteAgentID: RemoteAgentID? {
+        switch self {
+        case .mac, .hermesVM: nil
+        case .nia: .nia
+        case .gilfoyle: .gilfoyle
+        }
+    }
+
+    /// The top-level machines shown as bold rows in the Fleet view (those with no parent).
+    static var topLevel: [MachineUsageMachine] {
+        allCases.filter { $0.parent == nil }
+    }
+
+    /// The machines nested under this one (its usage-hub agents), in declared order.
+    var children: [MachineUsageMachine] {
+        MachineUsageMachine.allCases.filter { $0.parent == self }
+    }
 }
 
 enum MachineUsagePeriod: String, CaseIterable, Identifiable, Sendable {
@@ -48,6 +79,24 @@ enum MachineUsagePeriod: String, CaseIterable, Identifiable, Sendable {
         case .thirtyDays: 30
         }
     }
+
+    /// Lowercase noun phrase for inline captions, e.g. the Projects header "N today" / "N 7 days".
+    var noun: String {
+        switch self {
+        case .today: "today"
+        case .sevenDays: "7 days"
+        case .thirtyDays: "30 days"
+        }
+    }
+
+    /// Caption under the Fleet summary total spend: "spent today", "spent, 7 days", "spent, 30 days".
+    var spentCaption: String {
+        switch self {
+        case .today: "spent today"
+        case .sevenDays: "spent, 7 days"
+        case .thirtyDays: "spent, 30 days"
+        }
+    }
 }
 
 struct MachineUsageSummary: Identifiable, Equatable, Sendable {
@@ -60,6 +109,15 @@ struct MachineUsageSummary: Identifiable, Equatable, Sendable {
 
     var id: String { machine.id }
     var hasUsage: Bool { totalTokens > 0 || costUSD > 0 }
+}
+
+extension Sequence where Element == MachineUsageSummary {
+    /// The top-level machines (no parent) that have at least one configured source. Shared by the Fleet
+    /// nav summary, the Fleet summary card, and the machines card so the "which machines count" rule
+    /// lives in one place.
+    var topLevelWithSources: [MachineUsageSummary] {
+        filter { $0.machine.parent == nil && $0.sourceCount > 0 }
+    }
 }
 
 enum MachineUsageDay {

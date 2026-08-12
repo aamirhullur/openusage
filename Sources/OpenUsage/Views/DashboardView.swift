@@ -378,6 +378,8 @@ struct DashboardView: View {
                 reorderLift: $reorderLift,
                 scrollPosition: $dashboardScrollPosition
             )
+        case .fleet:
+            FleetScreen()
         case .customize:
             CustomizeView(
                 reorderSpaceName: Self.reorderSpace,

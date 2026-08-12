@@ -69,7 +69,12 @@ struct AgentSessionSettingsSection: View {
                 .foregroundStyle(remoteStatus.errorMessage == nil ? AnyShapeStyle(.secondary) : Theme.notice)
                 .padding(.horizontal, 8)
         }
-        .onChange(of: showSessions) { _, enabled in if enabled { refresh() } }
+        .onChange(of: showSessions) { _, enabled in
+            // On enable, kick a refresh. On disable, still call refresh so the store clears its
+            // snapshot immediately (the guard inside `refresh` empties it) instead of leaving stale
+            // discovered sessions visible until the next periodic tick.
+            if enabled { refresh() } else { Task { await store.refresh() } }
+        }
         .onChange(of: tailscaleEnabled) { _, _ in refresh() }
         .onChange(of: sshEnabled) { _, _ in refresh() }
     }

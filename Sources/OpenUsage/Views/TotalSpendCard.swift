@@ -79,11 +79,43 @@ struct TotalSpendCard: View {
                 .foregroundStyle(.secondary)
                 .hoverTooltip(infoTooltip)
             Spacer(minLength: 8)
+            fleetButton
             shareButton
         }
         .padding(.leading, 4)
         .padding(.trailing, 4)
         .padding(.vertical, 2)
+    }
+
+    /// Compact Fleet entry in the header: a laptop glyph with a live dot, opening the Fleet screen.
+    /// Lives here (not as a bottom nav row) so Fleet is one click from the top of the dashboard; the
+    /// row form returns as a fallback only when this card is hidden (see DashboardContentView). Also
+    /// the dashboard's single session-refresh owner, keeping the live dot honest on popover open.
+    @ViewBuilder
+    private var fleetButton: some View {
+        let sessions = container.agentSessions
+        if container.machineUsage.isEnabled || sessions.isEnabled {
+            Button {
+                withAnimation(Motion.modeSwitch) { layout.screen = .fleet }
+            } label: {
+                Image(systemName: "laptopcomputer")
+                    .imageScale(.medium)
+                    .foregroundStyle(.secondary)
+                    .overlay(alignment: .topTrailing) {
+                        if sessions.isEnabled, !sessions.liveSessions.isEmpty {
+                            Circle()
+                                .fill(Theme.positive)
+                                .frame(width: 5, height: 5)
+                                .offset(x: 3, y: -2)
+                                .accessibilityHidden(true)
+                        }
+                    }
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Open Fleet")
+            .task { await sessions.refresh() }
+        }
     }
 
     /// Title that is itself the metric switch — a plain pull-down with zero extra chrome.
@@ -414,8 +446,20 @@ enum TotalSpendPalette {
         hex(0x34C759), hex(0x5856D6), hex(0xFF2D55), hex(0xA2845E)
     ]
 
+    /// Extra accounts of a known family (card ids like "claude@<hash>") get one fixed family
+    /// color instead of a hash roll, so the color survives the account id changing (re-login,
+    /// registry re-seed). With three or more extra accounts of one family the extras share this
+    /// color; the hash fallback below only covers families with no entry here.
+    private static let extraAccountByFamily: [String: Color] = [
+        "claude": hex(0x5856D6)  // secondary Claude stays purple next to the terracotta default
+    ]
+
     static func color(for providerID: String) -> Color {
         if let brand = byProviderID[providerID] { return brand }
+        if let family = providerID.split(separator: "@").first,
+           let extra = extraAccountByFamily[String(family)] {
+            return extra
+        }
         let stableHash = providerID.unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) & 0xFFFF }
         return fallback[stableHash % fallback.count]
     }

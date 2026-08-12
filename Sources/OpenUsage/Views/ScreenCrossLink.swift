@@ -6,7 +6,7 @@ import SwiftUI
 /// navigation row — icon, label, trailing chevron — matching the provider rows above it, rather
 /// than a text link (footnote text is Apple's idiom for explanations, not navigation). The whole
 /// row is tappable and slides to the destination with the same animation as the footer buttons.
-struct ScreenCrossLinkRow: View {
+struct ScreenCrossLinkRow<Accessory: View>: View {
     @Environment(LayoutStore.self) private var layout
 
     /// SF Symbol leading the row, e.g. "gearshape".
@@ -17,6 +17,8 @@ struct ScreenCrossLinkRow: View {
     let subtitle: String
     /// Where the row navigates.
     let destination: PopoverScreen
+    /// Optional trailing accessory rendered just before the chevron (e.g. the Fleet row's live dot).
+    @ViewBuilder var accessory: Accessory
 
     @AppStorage(DensitySetting.key) private var density = DensitySetting.regular
 
@@ -38,8 +40,10 @@ struct ScreenCrossLinkRow: View {
                     Text(subtitle)
                         .font(.system(size: density.planBadgePointSize))
                         .foregroundStyle(.secondary)
+                        .lineLimit(1)
                 }
                 Spacer(minLength: 8)
+                accessory
                 Image(systemName: "chevron.right")
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(.tertiary)
@@ -50,5 +54,18 @@ struct ScreenCrossLinkRow: View {
         }
         .buttonStyle(.plain)
         .cardSurface()
+    }
+}
+
+extension ScreenCrossLinkRow where Accessory == EmptyView {
+    /// The accessory-free cross-link used by Customize and Settings.
+    init(systemImage: String, title: String, subtitle: String, destination: PopoverScreen) {
+        self.init(
+            systemImage: systemImage,
+            title: title,
+            subtitle: subtitle,
+            destination: destination,
+            accessory: { EmptyView() }
+        )
     }
 }

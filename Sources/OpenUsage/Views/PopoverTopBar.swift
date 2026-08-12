@@ -15,8 +15,16 @@ struct PopoverTopBar: View {
 
     @ViewBuilder
     var body: some View {
+        // Only screens that pin a bar render one; the dashboard and Fleet carry in-content headers.
+        if layout.screen.hasPinnedTopBar {
+            pinnedBar
+        }
+    }
+
+    @ViewBuilder
+    private var pinnedBar: some View {
         switch layout.screen {
-        case .dashboard:
+        case .dashboard, .fleet:
             EmptyView()
         case .customize:
             if let providerID = layout.customizeProviderID {
