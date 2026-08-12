@@ -1,0 +1,65 @@
+name: Upstream Account-first Watch
+
+# Watches robinebers/openusage for the re-land of the Account-first multi-account
+# foundation, which upstream reverted ahead of v0.7.8 (commit cd3dec0). The revert
+# deleted ClaudeConfigDirDiscovery.swift, so that file returning to main IS the
+# re-land signal. When it lands, this pings the fleet Discord channel once: that
+# is the trigger to rebase the local fork stack onto upstream main.
+#
+# Quiet by design: no output at all until the re-land, then one alert while the
+# re-land is fresh (under 48 hours old), then quiet again.
+
+on:
+  schedule:
+    - cron: "0 13 * * *"
+  workflow_dispatch:
+    inputs:
+      test:
+        description: Send a test notification instead of the real check
+        type: boolean
+        default: false
+
+permissions: {}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check upstream and notify on re-land
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+          IS_TEST: ${{ inputs.test }}
+        run: |
+          set -euo pipefail
+          FILE_PATH="Sources/OpenUsage/Providers/Claude/ClaudeConfigDirDiscovery.swift"
+          STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
+            "https://api.github.com/repos/robinebers/openusage/contents/${FILE_PATH}?ref=main")
+
+          notify() {
+            jq -n --arg content "$1" '{content: $content}' \
+              | curl -s -X POST -H "Content-Type: application/json" -d @- "$WEBHOOK"
+          }
+
+          if [ "$IS_TEST" = "true" ]; then
+            notify "OpenUsage upstream watcher: installed and working. Account-first re-land status right now: file check returned HTTP ${STATUS} (404 means not re-landed yet)."
+            exit 0
+          fi
+
+          if [ "$STATUS" != "200" ]; then
+            echo "Not re-landed yet (HTTP ${STATUS})."
+            exit 0
+          fi
+
+          COMMIT_JSON=$(curl -s \
+            "https://api.github.com/repos/robinebers/openusage/commits?path=${FILE_PATH}&per_page=1")
+          LAST_DATE=$(echo "$COMMIT_JSON" | jq -r '.[0].commit.committer.date')
+          SUBJECT=$(echo "$COMMIT_JSON" | jq -r '.[0].commit.message' | head -1)
+          SHA=$(echo "$COMMIT_JSON" | jq -r '.[0].sha' | cut -c1-7)
+          AGE_HOURS=$(( ( $(date -u +%s) - $(date -u -d "$LAST_DATE" +%s) ) / 3600 ))
+
+          if [ "$AGE_HOURS" -gt 48 ]; then
+            echo "Re-landed, but the alert window has passed (${AGE_HOURS}h old); staying quiet."
+            exit 0
+          fi
+
+          notify "OpenUsage upstream has re-landed Account-first: \"${SUBJECT}\" (${SHA}, ${AGE_HOURS}h ago). This is the trigger to rebase the fork stack (feature/remote-agent-status + feature/dashboard-redesign) onto upstream main. https://github.com/robinebers/openusage/commit/${SHA}"
